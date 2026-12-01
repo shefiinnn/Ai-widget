@@ -44,6 +44,18 @@ pnpm dev
 
 The demo React storefront uses this loader. For hosting, publish each frontend bundle, configure the storefront, widget and API origins before building, and serve the loader from the widget's HTTPS origin. The API uses runtime origin settings. The browser bundles use the `VITE_` origin settings from `.env.example`. Keep API secrets in the backend environment. See [architecture and deployment](architecture.md).
 
+## Vercel reviewer demo
+
+Import the same GitHub repository into three Vercel projects. Enable access to source files outside each root so that builds can resolve the pnpm workspace packages. Use the stable HTTPS domains assigned to the projects in these settings.
+
+| Vercel root directory | Environment variables                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/storefront`     | `VITE_API_ORIGIN`, `VITE_WIDGET_ORIGIN`, `VITE_STOREFRONT_ORIGIN`                                                                        |
+| `apps/widget`         | `VITE_API_ORIGIN`, `VITE_STOREFRONT_ORIGIN`                                                                                              |
+| `apps/api`            | `DATABASE_URL`, `STOREFRONT_ORIGIN`, `WIDGET_ORIGIN`, and optionally the Groq Free Plan and Razorpay Test Mode variables described above |
+
+Create a separate hosted PostgreSQL database for the demo. From the repository root, run `pnpm db:setup` with a direct connection to that database, then configure the API with its pooled URL and a small per-instance `DB_POOL_MAX`. Deploy the three projects with their final origins in place. For the reviewer, share the storefront URL and verify that the launcher, catalogue photos, streamed chat and bag work there. If test checkout is configured, verify it on the same storefront.
+
 ## Verify
 
 - `pnpm build` type-checks and builds the applications.

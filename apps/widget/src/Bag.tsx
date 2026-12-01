@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { notifyError } from "./notifications";
-import { apiOrigin, money, request, cartQuery } from "@frequency/api-client";
+import {
+  productImageOrigin,
+  money,
+  request,
+  cartQuery,
+} from "@frequency/api-client";
 import type { Cart } from "@frequency/contracts";
 import { launchCheckout } from "./checkout";
 export function Bag({
@@ -59,7 +64,7 @@ export function Bag({
         <>
           {bag.items.map(({ product, quantity }) => (
             <div className="bagRow" key={product.id}>
-              <img src={apiOrigin + product.image} alt="" />
+              <img src={productImageOrigin + product.image} alt="" />
               <div>
                 <strong>{product.name}</strong>
                 <p>{money(product.price)}</p>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { ProductCard } from "@frequency/ui/ProductCard";
-import { apiOrigin, money, productQuery } from "@frequency/api-client";
+import { money, productImageOrigin, productQuery } from "@frequency/api-client";
 import type { Product } from "@frequency/contracts";
 import { openWidget } from "./embed";
 export function Collection({
@@ -87,7 +87,7 @@ export function Collection({
             >
               <X size={18} />
             </button>
-            <img src={apiOrigin + detail.image} alt={detail.name} />
+            <img src={productImageOrigin + detail.image} alt={detail.name} />
             <div>
               <p className="overline">
                 {detail.category} / {detail.finish}
