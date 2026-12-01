@@ -75,4 +75,4 @@ pnpm build:api
 pnpm test:integration
 ~~~
 
-The test subprocess intercepts external model and payment HTTP calls. The suite exercises all six tools, incremental replies, cart replay, session ownership, signatures, webhook redelivery, and capture confirmation. The credential guide covers the live sandbox checks. [Asset credits](docs/assets.md)
+The test subprocess intercepts external model and payment HTTP calls. The suite exercises all six tools, incremental replies, cart replay, session ownership, signatures, webhook redelivery, and capture confirmation. With both React apps running, set `TEST_BROWSER_FIXTURE=1` to also exercise the speech transcript, checkout popup, signed test callback and bag refresh in Chrome. The credential guide covers the live sandbox checks. [Asset credits](docs/assets.md)

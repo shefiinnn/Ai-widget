@@ -14,7 +14,7 @@ On 1 December 2026 the public catalogue listed this model with tool support and 
 
 OpenRouter documents 20 requests/minute and 50 requests/day for the tier with less than $10 purchased. The application's limits match the zero-purchase tier. One tool-assisted turn can consume two requests, giving a maximum of 25 two-call turns per day under that allowance. Shared PostgreSQL counters reserve the request budget across API replicas. The backend can receive an earlier upstream limit and observes the provider's cooldown. [OpenRouter usage limits](https://openrouter.ai/docs/api/reference/limits)
 
-To verify the key, send “Show me headphones under ₹3,000,” then “Add Studio One to my bag.” Check for a Frequency AI reply and a single unit added to the bag. Health reports configuration. A completed AI-labelled reply verifies an actual provider response.
+Run `pnpm check:providers` to verify the selected model and read the account's reported free allowance. This makes no generation or payment request and never prints credentials. Then send “Show me headphones under ₹3,000,” followed by “Add Studio One to my bag.” Check for a Frequency AI reply and a single unit added to the bag. Health reports configuration. A completed AI-labelled reply verifies an actual provider response.
 
 ## Optional Groq Free Plan
 

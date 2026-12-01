@@ -97,17 +97,28 @@ const sampling = startStats
   : undefined;
 const start = performance.now(),
   jobs = new Set();
-for (let i = 0; i < rate * seconds; i++) {
-  const target = start + (i * 1000) / rate;
-  await delay(Math.max(0, target - performance.now()));
-  const lag = performance.now() - target;
-  launchLag = Math.max(launchLag, lag);
-  if (lag > 1000) {
-    missed++;
-    continue;
+// Dispatch all arrivals that became due during one operating-system timer tick.
+// On Windows, sleeping once for every overdue arrival can create permanent lag.
+let next = 0;
+while (next < rate * seconds) {
+  const now = performance.now();
+  const due = Math.min(
+    rate * seconds,
+    Math.floor(((now - start) * rate) / 1000) + 1,
+  );
+  while (next < due) {
+    const index = next++;
+    const lag = now - (start + (index * 1000) / rate);
+    launchLag = Math.max(launchLag, lag);
+    if (lag > 1000) {
+      missed++;
+      continue;
+    }
+    const job = turn(index).finally(() => jobs.delete(job));
+    jobs.add(job);
   }
-  const job = turn(i).finally(() => jobs.delete(job));
-  jobs.add(job);
+  if (next < rate * seconds)
+    await delay(Math.max(1, start + (next * 1000) / rate - performance.now()));
 }
 await Promise.all(jobs);
 clearInterval(sampling);

@@ -15,7 +15,8 @@
     "build:api": "tsc -p apps/api/tsconfig.json",
     "start:api": "node dist/server/apps/api/src/main.js",
     "test:integration": "node tests/integration/run.mjs",
-    "bench": "node tests/load/bench.mjs"
+    "bench": "node tests/load/bench.mjs",
+    "check:providers": "node scripts/check-providers.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

@@ -213,6 +213,10 @@ try {
   console.log(
     "PASS: all six model tools, streamed text, post-write provider failure, message replay, concurrent cart retries, private carts and orders, invalid quantities, test checkout, signature rejection, duplicate webhooks, capture and free-quota fallback.",
   );
+  if (process.env.TEST_BROWSER_FIXTURE === "1") {
+    const { checkoutJourney } = await import("../e2e/checkout-fixture.mjs");
+    await checkoutJourney(base);
+  }
 } finally {
   child.kill();
   await db.end();
