@@ -8,7 +8,7 @@ A React audio storefront with an embeddable shopping assistant. The application 
 
 **Measured one-second burst.** The HTTP generator sent 116 message requests in one second. All 116 completed after the streams drained, with zero errors and zero dropped arrivals. The workload used the real API and PostgreSQL with a five-second model simulator.
 
-[One-second benchmark log](tests/load/results/one-second.json) · [Load and scaling notes](docs/scale-1m.md) · [Architecture](docs/architecture.md) · [Free services and credentials](docs/free-tier.md)
+[Setup and reviewer guide](docs/setup.md) · [Architecture](docs/architecture.md) · [Load and scaling notes](docs/scale-1m.md) · [One-second benchmark log](tests/load/results/one-second.json) · [1 million messages/day capacity PDF](docs/frequency-capacity.pdf) · [Free services and credentials](docs/free-tier.md)
 
 ## Run locally
 
