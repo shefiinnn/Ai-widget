@@ -19,6 +19,7 @@ import {
 import type { Response, Request } from "express";
 
 import { z, ZodError } from "zod";
+import { DrizzleQueryError } from "drizzle-orm";
 import {
   cart,
   catalogue,
@@ -48,8 +49,20 @@ class ValidationFilter {
       .json({ message: "Invalid request parameters." });
   }
 }
+@Catch(DrizzleQueryError)
+class StorageFilter {
+  private lastLog = 0;
+  catch(error: DrizzleQueryError, host: ArgumentsHost) {
+    if (Date.now() - this.lastLog > 60000) {
+      this.lastLog = Date.now();
+      const cause = error.cause as {code?:string} | undefined;
+      console.warn("Storage request failed", {code: cause?.code || "connection", waiting:pool.waitingCount});
+    }
+    host.switchToHttp().getResponse<Response>().status(503).json({message:"Storage is temporarily busy. Please retry."});
+  }
+}
 @Controller("v1")
-@UseFilters(new ValidationFilter())
+@UseFilters(new ValidationFilter(), new StorageFilter())
 export class Api {
   @Get("benchmark/stats") stats() {
     if (providerMode !== "simulator") throw new NotFoundException();
