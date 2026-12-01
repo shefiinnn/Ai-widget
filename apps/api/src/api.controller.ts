@@ -55,10 +55,17 @@ class StorageFilter {
   catch(error: DrizzleQueryError, host: ArgumentsHost) {
     if (Date.now() - this.lastLog > 60000) {
       this.lastLog = Date.now();
-      const cause = error.cause as {code?:string} | undefined;
-      console.warn("Storage request failed", {code: cause?.code || "connection", waiting:pool.waitingCount});
+      const cause = error.cause as { code?: string } | undefined;
+      console.warn("Storage request failed", {
+        code: cause?.code || "connection",
+        waiting: pool.waitingCount,
+      });
     }
-    host.switchToHttp().getResponse<Response>().status(503).json({message:"Storage is temporarily busy. Please retry."});
+    host
+      .switchToHttp()
+      .getResponse<Response>()
+      .status(503)
+      .json({ message: "Storage is temporarily busy. Please retry." });
   }
 }
 @Controller("v1")

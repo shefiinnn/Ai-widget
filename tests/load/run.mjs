@@ -3,11 +3,14 @@ import { performance } from "node:perf_hooks";
 import { writeFile, mkdir } from "node:fs/promises";
 import { cpus, totalmem, platform } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
-const base = process.env.LOAD_API || "http://localhost:3002/v1";
+const bases = (process.env.LOAD_API || "http://localhost:3002/v1").split(",");
+const base = bases[0];
 const rate = Number(process.env.RATE || 116),
   seconds = Number(process.env.SECONDS || 60);
-if ((await (await fetch(base + "/health")).json()).provider !== "simulator")
-  throw Error("Benchmark requires simulator mode");
+for (const target of bases) {
+  if ((await (await fetch(target + "/health")).json()).provider !== "simulator")
+    throw Error("Benchmark requires simulator mode on every replica");
+}
 const tokens = await Promise.all(
   Array.from({ length: 64 }, async () => {
     const r = await fetch(base + "/sessions", {
@@ -28,6 +31,7 @@ let active = 0,
   cartFailures = 0,
   launchLag = 0;
 async function turn(i) {
+  const target = bases[(i + Math.floor(i / 64)) % bases.length];
   const start = performance.now();
   active++;
   peak = Math.max(peak, active);
@@ -36,7 +40,7 @@ async function turn(i) {
       "Content-Type": "application/json",
       Authorization: "Bearer " + tokens[i % 64],
     };
-    const r = await fetch(base + "/messages", {
+    const r = await fetch(target + "/messages", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -67,7 +71,7 @@ async function turn(i) {
     durations.push(performance.now() - start);
     if (i % 20 === 0) {
       const time = performance.now();
-      const r = await fetch(base + "/cart", { headers });
+      const r = await fetch(target + "/cart", { headers });
       await r.text();
       if (r.ok) cartTimes.push(performance.now() - time);
       else cartFailures++;
@@ -80,8 +84,25 @@ async function turn(i) {
 }
 async function stats() {
   try {
-    const r = await fetch(base + "/benchmark/stats");
-    return r.ok ? await r.json() : null;
+    const rows = await Promise.all(
+      bases.map(async (target) => {
+        const r = await fetch(target + "/benchmark/stats");
+        if (!r.ok) throw Error("metrics unavailable");
+        return r.json();
+      }),
+    );
+    return rows.reduce(
+      (sum, r) => ({
+        rss: sum.rss + r.rss,
+        pool: sum.pool + r.pool,
+        waiting: sum.waiting + r.waiting,
+        cpu: {
+          user: sum.cpu.user + r.cpu.user,
+          system: sum.cpu.system + r.cpu.system,
+        },
+      }),
+      { rss: 0, pool: 0, waiting: 0, cpu: { user: 0, system: 0 } },
+    );
   } catch {
     return null;
   }
@@ -132,6 +153,7 @@ try {
 const p95 = (a) =>
   Math.round(a.sort((a, b) => a - b)[Math.floor(a.length * 0.95)] || 0);
 const report = {
+  replicas: bases.length,
   revision,
   simulatorDelayMs: Number(process.env.SIMULATOR_DELAY_MS || 5000),
   server:
