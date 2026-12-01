@@ -91,19 +91,127 @@ importers:
         specifier: ^6.3.0
         version: 6.4.6(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
-  apps/api: {}
+  apps/api:
+    dependencies:
+      '@frequency/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@frequency/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@nestjs/common':
+        specifier: ^11.1.0
+        version: 11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: ^11.1.0
+        version: 11.2.12(@nestjs/common@11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@11.2.12)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/platform-express':
+        specifier: ^11.1.0
+        version: 11.2.12(@nestjs/common@11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)
+      dotenv:
+        specifier: ^17.0.0
+        version: 17.4.2
+      drizzle-orm:
+        specifier: ^0.44.0
+        version: 0.44.7(@types/pg@8.23.1)(pg@8.23.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
 
-  apps/storefront: {}
+  apps/storefront:
+    dependencies:
+      '@frequency/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@frequency/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@frequency/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: ^5.80.0
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      lucide-react:
+        specifier: ^0.468.0
+        version: 0.468.0(react@19.3.1)
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.3.1(react@19.3.1)
 
-  apps/widget: {}
+  apps/widget:
+    dependencies:
+      '@frequency/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@frequency/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@frequency/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: ^5.80.0
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      lucide-react:
+        specifier: ^0.468.0
+        version: 0.468.0(react@19.3.1)
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.3.1(react@19.3.1)
 
-  packages/api-client: {}
+  packages/api-client:
+    dependencies:
+      '@frequency/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@tanstack/react-query':
+        specifier: ^5.80.0
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
 
   packages/contracts: {}
 
-  packages/db: {}
+  packages/db:
+    dependencies:
+      '@frequency/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      dotenv:
+        specifier: ^17.0.0
+        version: 17.4.2
+      drizzle-orm:
+        specifier: ^0.44.0
+        version: 0.44.7(@types/pg@8.23.1)(pg@8.23.1)
+      pg:
+        specifier: ^8.16.0
+        version: 8.23.1
 
-  packages/ui: {}
+  packages/ui:
+    dependencies:
+      '@frequency/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@frequency/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      lucide-react:
+        specifier: ^0.468.0
+        version: 0.468.0(react@19.3.1)
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
 
 packages:
 

@@ -1,4 +1,4 @@
-@import "../../../packages/ui/base.css";
+@import "@frequency/ui/base.css";
 :root {
   background: #fafaf7;
 }
@@ -538,5 +538,41 @@ footer a {
   }
   .capacity .intro {
     font-size: 15px;
+  }
+}
+@media (max-width: 480px) {
+  .navInner nav a {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .navInner nav a svg,
+  .bagLink span {
+    display: none;
+  }
+  .heroCopy {
+    width: 76%;
+  }
+  .heroCopy h1 {
+    font-size: clamp(44px, 13vw, 60px);
+  }
+  .heroCopy p {
+    max-width: 165px;
+  }
+  .heroCopy .pill {
+    white-space: nowrap;
+    padding: 11px 14px;
+    font-size: 12px;
+  }
+  .heroShade {
+    background: linear-gradient(
+      90deg,
+      #e6ddd1 0%,
+      #e4d8c9 36%,
+      #dfd0c0c9 57%,
+      transparent 86%
+    );
+  }
+  .filters {
+    flex-wrap: wrap;
   }
 }

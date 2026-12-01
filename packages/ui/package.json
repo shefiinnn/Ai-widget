@@ -1,5 +1,18 @@
 {
   "name": "@frequency/ui",
   "private": true,
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "exports": {
+    "./Brand": "./Brand.tsx",
+    "./ProductCard": "./ProductCard.tsx",
+    "./base.css": "./base.css"
+  },
+  "dependencies": {
+    "@frequency/contracts": "workspace:*",
+    "@frequency/api-client": "workspace:*",
+    "lucide-react": "^0.468.0"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0"
+  }
 }

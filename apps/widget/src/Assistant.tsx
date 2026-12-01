@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowUp,
-  AudioLines,
-  Headphones,
-  LayoutGrid,
-  MessageCircle,
-  ShoppingBag,
-  X,
-} from "lucide-react";
+import { LayoutGrid, MessageCircle, ShoppingBag, X } from "lucide-react";
 import {
   ApiError,
   cartQuery,
@@ -16,12 +8,14 @@ import {
   productQuery,
   request,
   streamTurn,
-} from "../../../packages/api-client";
-import type { Cart, Product, Reply } from "../../../packages/contracts";
-import { ProductCard } from "../../../packages/ui/ProductCard";
-import { Brand } from "../../../packages/ui/Brand";
+} from "@frequency/api-client";
+import type { Cart, Product } from "@frequency/contracts";
+import { ProductResults } from "./ProductResults";
+import { Brand } from "@frequency/ui/Brand";
 import { Bag } from "./Bag";
-import { ReadAloud, VoiceInput, stopSpeech } from "./voice";
+import { stopSpeech } from "./voice";
+import { ChatTranscript, type InFlight } from "./ChatTranscript";
+import { ChatComposer } from "./ChatComposer";
 const parentOrigin = new URLSearchParams(location.search).get("parent") || "";
 const trustedParent =
   import.meta.env.VITE_STOREFRONT_ORIGIN || "http://localhost:5173";
@@ -49,13 +43,6 @@ async function session() {
   } catch {}
   return token;
 }
-type InFlight = {
-  id: string;
-  text: string;
-  answer: string;
-  products: Product[];
-  error?: string;
-};
 export function Assistant() {
   const sessionState = useQuery({
     queryKey: ["session", merchant],
@@ -72,8 +59,7 @@ export function Assistant() {
     [notice, setNotice] = useState(""),
     [live, setLive] = useState<InFlight>(),
     [expanded, setExpanded] = useState<Product | null>(null);
-  const busy = useRef(false),
-    end = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
   const mutation = useMutation({
     mutationFn: ({ id, n }: { id: string; n: number }) =>
       request<Cart>(
@@ -140,9 +126,6 @@ export function Assistant() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  useEffect(() => {
-    if (view === "chat") end.current?.scrollIntoView({ block: "nearest" });
-  }, [live, history.data, view]);
   async function send(text: string, id: string = crypto.randomUUID()) {
     text = text.trim();
     if (!text || !token || busy.current) return;
@@ -184,33 +167,10 @@ export function Assistant() {
       busy.current = false;
     }
   }
-  function cards(items: Product[]) {
-    return items.map((p) => (
-      <ProductCard
-        key={p.id}
-        product={p}
-        small
-        onDetails={setExpanded}
-        onAdd={(p) => void add(p.id)}
-      />
-    ));
-  }
-  function answer(reply: Reply) {
-    return (
-      <>
-        <small className="mode">
-          {reply.mode === "catalogue"
-            ? "Catalogue mode"
-            : reply.mode === "simulator"
-              ? "Test simulator"
-              : "Frequency AI"}
-        </small>
-        <p>{reply.text}</p>
-        {cards(reply.products)}
-        <ReadAloud text={reply.text} />
-      </>
-    );
-  }
+  const productActions = {
+    onDetails: setExpanded,
+    onAdd: (p: Product) => void add(p.id),
+  };
   const count = bag.data?.items.reduce((sum, x) => sum + x.quantity, 0) || 0;
   return (
     <div className="assistant">
@@ -261,7 +221,7 @@ export function Assistant() {
             <button className="link" onClick={() => setExpanded(null)}>
               Back
             </button>
-            {cards([expanded])}
+            <ProductResults items={[expanded]} {...productActions} />
             <p>{expanded.description}</p>
           </div>
         ) : view === "bag" ? (
@@ -281,84 +241,30 @@ export function Assistant() {
                 Reload catalogue
               </button>
             ) : (
-              cards(catalogue.data || [])
+              <ProductResults
+                items={catalogue.data || []}
+                {...productActions}
+              />
             )}
           </div>
         ) : (
-          <div className="messages">
-            <div className="welcome">
-              <div className="welcomeIcon">
-                <AudioLines size={24} />
-              </div>
-              <p className="overline">Listening assistant</p>
-              <h2>What sounds good?</h2>
-              <p>
-                Find the right audio gear, compare products, or ask about your
-                bag.
-              </p>
-            </div>
-            {!history.data?.length && !live && (
-              <button
-                className="suggest"
-                disabled={!token}
-                onClick={() => send("Show me headphones under ₹3,000")}
-              >
-                <Headphones size={16} /> Headphones under ₹3,000
-              </button>
-            )}
-            {(history.data || [])
-              .filter((row) => row.reply)
-              .map((row) => (
-                <div className="exchange" key={row.id}>
-                  <p className="userBubble">{row.prompt}</p>
-                  <div className="answer">{answer(row.reply!)}</div>
-                </div>
-              ))}
-            {live && (
-              <div className="exchange">
-                <p className="userBubble">{live.text}</p>
-                <div className="answer">
-                  <p>{live.answer || live.error || "Finding your answer…"}</p>
-                  {cards(live.products)}
-                  {live.error && (
-                    <button
-                      className="link"
-                      onClick={() => send(live.text, live.id)}
-                    >
-                      Retry message
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-            <div ref={end} />
-          </div>
+          <ChatTranscript
+            turns={history.data || []}
+            live={live}
+            ready={!!token}
+            onSend={send}
+            {...productActions}
+          />
         )}
       </div>
       {view === "chat" && !expanded && (
-        <form
-          className="composer"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send(draft);
-          }}
-        >
-          <VoiceInput onText={setDraft} onNotice={setNotice} />
-          <input
-            aria-label="Message"
-            maxLength={700}
-            placeholder="Ask Frequency…"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button
-            className="send"
-            aria-label="Send message"
-            disabled={!draft.trim() || !token || (!!live && !live.error)}
-          >
-            <ArrowUp size={17} />
-          </button>
-        </form>
+        <ChatComposer
+          draft={draft}
+          disabled={!token || (!!live && !live.error)}
+          onChange={setDraft}
+          onNotice={setNotice}
+          onSend={send}
+        />
       )}
     </div>
   );

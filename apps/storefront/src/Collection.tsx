@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Search, X } from "lucide-react";
-import { ProductCard } from "../../../packages/ui/ProductCard";
-import { apiOrigin, money, productQuery } from "../../../packages/api-client";
-import type { Product } from "../../../packages/contracts";
+import { ProductCard } from "@frequency/ui/ProductCard";
+import { apiOrigin, money, productQuery } from "@frequency/api-client";
+import type { Product } from "@frequency/contracts";
 import { openWidget } from "./embed";
 export function Collection({
   selection,

@@ -96,6 +96,13 @@ try {
     ).status,
     400,
   );
+  const wireless = await (
+    await api("/products?q=wireless%20headphones&max=300000")
+  ).json();
+  assert.deepEqual(
+    wireless.map((product) => product.id),
+    ["wave", "studio"],
+  );
   const search = await message(token, "search");
   assert.ok(search.some((e) => e.type === "delta"));
   assert.equal(search.at(-1).reply.products.length, 2);

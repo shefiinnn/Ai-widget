@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { request, money } from "../../../packages/api-client";
-import { Brand } from "../../../packages/ui/Brand";
+import { request, money } from "@frequency/api-client";
+import { Brand } from "@frequency/ui/Brand";
 type Checkout = {
   id: string;
   order_id: string;

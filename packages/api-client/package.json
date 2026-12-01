@@ -1,5 +1,10 @@
 {
   "name": "@frequency/api-client",
   "private": true,
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@frequency/contracts": "workspace:*",
+    "@tanstack/react-query": "^5.80.0"
+  }
 }

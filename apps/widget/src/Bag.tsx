@@ -6,8 +6,8 @@ import {
   money,
   request,
   cartQuery,
-} from "../../../packages/api-client";
-import type { Cart } from "../../../packages/contracts";
+} from "@frequency/api-client";
+import type { Cart } from "@frequency/contracts";
 import { launchCheckout } from "./checkout";
 export function Bag({
   bag,

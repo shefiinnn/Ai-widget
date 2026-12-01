@@ -9,8 +9,9 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 root=Path(__file__).resolve().parents[1]
 results=root/'tests/load/results'
+sustained='peak' if (results/'peak.json').exists() else 'peak-30m'
 runs=[(name,json.loads((results/(file+'.json')).read_text())) for name,file in
-      [('Sustained peak','peak-30m'),('Baseline','baseline-15m'),('Final peak check','verify'),('Slow provider','slow')] if (results/(file+'.json')).exists()]
+      [('Sustained peak',sustained),('Baseline','baseline-15m'),('Single replica','verify'),('Slow provider','slow')] if (results/(file+'.json')).exists()]
 if not runs: raise SystemExit('Record a load run first')
 peak=runs[0][1]
 navy='#192F43'
@@ -24,7 +25,7 @@ def draw_footer(canvas,doc):
     canvas.setTitle('Frequency | One million daily messages')
 out=root/'output/pdf';out.mkdir(parents=True,exist_ok=True)
 doc=SimpleDocTemplate(str(out/'Frequency-capacity.pdf'),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,topMargin=19*mm,bottomMargin=23*mm)
-story=[p('FREQUENCY   /   CAPACITY ANALYSIS','eyebrow'),p('Designing for one million daily messages','title2'),p('One unique inbound shopper turn counts as one message. A retry reuses its client message ID. Tool calls and streamed text fragments are measured separately.'),Spacer(1,4*mm)]
+story=[p('FREQUENCY   /   CAPACITY ANALYSIS   /   01 DEC 2026','eyebrow'),p('Designing for one million daily messages','title2'),p('One unique inbound shopper turn counts as one message. A retry reuses its client message ID. Tool calls and streamed text fragments are measured separately.'),Spacer(1,4*mm)]
 metrics=Table([['Daily volume','Per second','Per hour','Per 30 days'],['1,000,000','11.57','41,667','30 million']],colWidths=[45*mm,38*mm,38*mm,47*mm])
 metrics.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor(navy)),('TEXTCOLOR',(0,0),(-1,-1),colors.white),('FONT',(0,0),(-1,0),'Helvetica',9),('FONT',(0,1),(-1,1),'Helvetica-Bold',19),('LEFTPADDING',(0,0),(-1,-1),10),('TOPPADDING',(0,0),(-1,0),10),('BOTTOMPADDING',(0,1),(-1,1),10)]))
 story += [metrics,Spacer(1,8*mm),p('What the load tests measured','heading2'),p('Each run uses the real NestJS message endpoint, authenticated visitor sessions, catalogue or cart tools, streamed responses, and PostgreSQL persistence. A local simulator supplies the model delay. The API and load generator share the development machine.')]
@@ -37,5 +38,11 @@ story += [p('FREQUENCY   /   ENGINEERING EVIDENCE','eyebrow'),p('Peak sizing and
 for name,r in runs:
     story.append(p(f"<b>{name}</b> &nbsp; p95 first event {r['p95FirstEventMs']:,} ms, turn {r['p95TurnMs']:,} ms, cart read {r['p95CartReadMs']:,} ms. Peak in flight {r['peakActive']:,}.",'fine2'))
 story += [p('4. Bound the production claim','heading2'),p('The API releases database connections while waiting on the model. Shared counters reserve free-provider quota, and shop tools remain available in catalogue mode. Size the database pool across replicas and benchmark the deployed reverse proxy. Choose a retention period before provisioning storage for 30 million monthly turns.'),p(f"Measured host: {peak['host']['cpu']}, {peak['host']['logicalCPUs']} logical CPUs, {peak['host']['memoryGiB']} GiB RAM. Raw JSON, revision notes, concurrent workloads and limitations are recorded in docs/scale-1m.md.",'fine2')]
+if peak.get('server'):
+    measured=peak['server']
+    story.extend([p('Runtime and free-tier budget','heading2'),
+        p(f"The sustained run used {peak.get('replicas',1)} API processes. Combined sampled API RSS peaked at {measured['peakRssMiB']} MiB. The highest sampled total connection count was {measured['peakPoolConnections']}. A separate database audit checks accepted rows against persisted terminal replies."),
+        p('The zero-purchase OpenRouter tier documents 50 requests per day. A shopping turn that calls the model twice uses two requests. Serving a million such turns would need two million model requests. Catalogue fallback remains available after the free budget runs out.'),
+        p('<link href="https://openrouter.ai/docs/api/reference/limits" color="#285D79">OpenRouter usage limits</link>  /  Reproduction commands and full results are in the repository.','fine2')])
 doc.build(story,onFirstPage=draw_footer,onLaterPages=draw_footer)
 

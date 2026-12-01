@@ -1,5 +1,5 @@
-import type { Product } from "../contracts";
-import { apiOrigin, money } from "../api-client";
+import type { Product } from "@frequency/contracts";
+import { apiOrigin, money } from "@frequency/api-client";
 import { ArrowUpRight, Plus } from "lucide-react";
 export function ProductCard({
   product,

@@ -6,7 +6,13 @@ A React audio storefront with an embeddable shopping assistant. The application 
 | ---: | ---: | ---: | ---: | ---: |
 | 1,000,000 | 11.57 | 41,667 | 30 million | 116/sec |
 
-[Capacity report](docs/scale-1m.md) · [Raw measurements](tests/load/results) · [Architecture](docs/architecture.md) · [Free services and credentials](docs/free-tier.md)
+**Measured peak run.** 208,800 of 208,800 offered turns completed across two API processes in the 30-minute simulator workload, with 0 request errors and 0 dropped arrivals. The database audit found 208,800 persisted replies.
+
+[Watch the narrated demo (1:43)](docs/demo/frequency-demo.mp4) · [Capacity PDF](output/pdf/Frequency-capacity.pdf) · [Load notes](docs/scale-1m.md) · [Raw measurements](tests/load/results) · [Architecture](docs/architecture.md) · [Free services and credentials](docs/free-tier.md)
+
+![Frequency merchant storefront with its audio collection, capacity targets and floating assistant](docs/demo/storefront.png)
+
+The video uses the keyless catalogue guide, shows the two-minute single-replica benchmark, and finishes with a labelled browser checkout test using a simulated Razorpay response. The capacity report includes the sustained run.
 
 ## Run locally
 
@@ -33,7 +39,7 @@ Open the [React storefront](http://localhost:5173). The [widget](http://localhos
 
 ## Merchant embed
 
-Load the versioned script once after the body exists. Replace the local widget origin for deployment. Configure the allowed storefront and widget origins before building the applications.
+Load the versioned script once. It waits for the page body when installed in the document head. Replace the local widget origin for deployment. Configure the allowed storefront and widget origins before building the applications.
 
 ~~~html
 <script async src="http://localhost:5174/v1/loader.js" data-widget-id="frequency"></script>

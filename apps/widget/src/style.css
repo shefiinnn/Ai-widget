@@ -1,4 +1,4 @@
-@import "../../../packages/ui/base.css";
+@import "@frequency/ui/base.css";
 :root {
   background: #f8faf9;
 }

@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { Product, Cart, Turn, StreamEvent } from "../contracts";
+import type { Product, Cart, Turn, StreamEvent } from "@frequency/contracts";
 export const apiOrigin =
   import.meta.env.VITE_API_ORIGIN || "http://localhost:3001";
 export const widgetOrigin =
@@ -94,5 +94,6 @@ export const money = (paise: number) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(paise / 100);

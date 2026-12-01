@@ -1,5 +1,17 @@
 {
   "name": "@frequency/storefront",
   "private": true,
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "dependencies": {
+    "@frequency/api-client": "workspace:*",
+    "@frequency/contracts": "workspace:*",
+    "@frequency/ui": "workspace:*",
+    "@tanstack/react-query": "^5.80.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "scripts": {
+    "dev": "pnpm -w dev:shop"
+  }
 }

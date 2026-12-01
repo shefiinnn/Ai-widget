@@ -1,0 +1,32 @@
+{
+  "revision": "1538199",
+  "simulatorDelayMs": 5000,
+  "server": {
+    "peakRssMiB": 275,
+    "cpuSeconds": 93,
+    "peakPoolConnections": 20,
+    "maxPoolWaiters": 217
+  },
+  "date": "2026-12-01T05:53:45.713Z",
+  "mode": "simulator",
+  "rate": 116,
+  "seconds": 120,
+  "offered": 13920,
+  "completed": 13920,
+  "errors": 0,
+  "dropped": 0,
+  "peakActive": 820,
+  "p95TurnMs": 6229,
+  "p95FirstEventMs": 1129,
+  "p95CartReadMs": 564,
+  "cartFailures": 0,
+  "maxLaunchLagMs": 372,
+  "elapsedSeconds": 125.0804708,
+  "host": {
+    "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+    "logicalCPUs": 8,
+    "memoryGiB": 16,
+    "platform": "win32"
+  },
+  "sampleErrors": []
+}

@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-01T05:51:19.859Z",
+  "mode": "simulator",
+  "rate": 12,
+  "seconds": 900,
+  "offered": 10800,
+  "completed": 10800,
+  "errors": 0,
+  "dropped": 0,
+  "peakActive": 76,
+  "p95TurnMs": 5062,
+  "p95FirstEventMs": 26,
+  "p95CartReadMs": 17,
+  "cartFailures": 0,
+  "maxLaunchLagMs": 117,
+  "elapsedSeconds": 904.9688997,
+  "host": {
+    "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+    "logicalCPUs": 8,
+    "memoryGiB": 16,
+    "platform": "win32"
+  },
+  "sampleErrors": []
+}

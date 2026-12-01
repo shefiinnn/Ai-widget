@@ -9,7 +9,7 @@ import {
   Headphones,
   ShoppingBag,
 } from "lucide-react";
-import { Brand } from "../../../packages/ui/Brand";
+import { Brand } from "@frequency/ui/Brand";
 import { Collection } from "./Collection";
 import { ScaleSummary } from "./ScaleSummary";
 import { Capacity } from "./Capacity";
@@ -47,6 +47,7 @@ function Shop() {
           </nav>
           <button
             className="bagLink"
+            aria-label="Open shopping bag"
             onClick={() => openWidget({ view: "bag" })}
           >
             <ShoppingBag size={17} /> <span>Bag</span>

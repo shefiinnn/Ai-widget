@@ -1,5 +1,11 @@
 {
   "name": "@frequency/db",
   "private": true,
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "dependencies": {
+    "@frequency/contracts": "workspace:*",
+    "drizzle-orm": "^0.44.0",
+    "pg": "^8.16.0",
+    "dotenv": "^17.0.0"
+  }
 }

@@ -26,18 +26,24 @@ export async function visitor(auth?: string) {
   return row.id;
 }
 export function catalogue(query = "", maxPrice?: number) {
-  const pattern = "%" + query.replace(/[%_\\]/g, "\\$&") + "%";
+  const terms = query.trim().split(/\s+/).filter(Boolean);
+  const matches = terms.map((term) => {
+    const pattern = "%" + term.replace(/[%_\\]/g, "\\$&") + "%";
+    return or(
+      ilike(products.name, pattern),
+      ilike(products.category, pattern),
+      ilike(products.description, pattern),
+    );
+  });
   return db
     .select()
     .from(products)
     .where(
       and(
-        or(
-          ilike(products.name, pattern),
-          ilike(products.category, pattern),
-          ilike(products.description, pattern),
-        ),
-        maxPrice === undefined ? undefined : lte(products.price, maxPrice),
+        ...matches,
+        maxPrice === undefined
+          ? undefined
+          : lte(products.price, Math.min(maxPrice, 2147483647)),
       ),
     )
     .orderBy(asc(products.price))

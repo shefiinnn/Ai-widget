@@ -1,4 +1,4 @@
-import { widgetOrigin } from "../../../packages/api-client";
+import { widgetOrigin } from "@frequency/api-client";
 type Action = { view: "chat" | "bag" | "add"; productId?: string };
 declare global {
   interface Window {
