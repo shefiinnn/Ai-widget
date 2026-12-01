@@ -1,1 +1,5 @@
-{"name":"@frequency/db","private":true,"version":"1.0.0"}
+{
+  "name": "@frequency/db",
+  "private": true,
+  "version": "1.0.0"
+}

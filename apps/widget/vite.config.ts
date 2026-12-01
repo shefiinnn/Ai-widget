@@ -1,4 +1,8 @@
-import {defineConfig} from 'vite';
-import react from '@vitejs/plugin-react';
-import tailwind from '@tailwindcss/vite';
-export default defineConfig({plugins:[react(),tailwind()],envDir:process.cwd(),server:{port:5174,strictPort:true,fs:{allow:[process.cwd()]}}});
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwind from "@tailwindcss/vite";
+export default defineConfig({
+  plugins: [react(), tailwind()],
+  envDir: process.cwd(),
+  server: { port: 5174, strictPort: true, fs: { allow: [process.cwd()] } },
+});

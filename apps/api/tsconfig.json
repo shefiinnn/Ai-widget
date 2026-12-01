@@ -10,9 +10,5 @@
     "skipLibCheck": true,
     "outDir": "../../dist/server"
   },
-  "include": [
-    "src",
-    "../../packages/db",
-    "../../packages/contracts"
-  ]
+  "include": ["src", "../../packages/db", "../../packages/contracts"]
 }

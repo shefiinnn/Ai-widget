@@ -6,6 +6,8 @@ services:
       POSTGRES_USER: frequency
       POSTGRES_PASSWORD: localdev
     ports: ["127.0.0.1:55432:5432"]
-    volumes: ["frequency-data:/var/lib/postgresql"]
+    volumes:
+      - frequency-data:/var/lib/postgresql
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/10-frequency.sql:ro
 volumes:
   frequency-data: {}

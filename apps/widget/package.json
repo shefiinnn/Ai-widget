@@ -1,1 +1,5 @@
-{"name":"@frequency/widget","private":true,"version":"1.0.0"}
+{
+  "name": "@frequency/widget",
+  "private": true,
+  "version": "1.0.0"
+}
