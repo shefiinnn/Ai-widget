@@ -22,14 +22,10 @@ async function main() {
     prefix: "/photos/",
   });
   startLimitMaintenance();
-  if (process.env.VERCEL) {
-    await app.listen(Number(process.env.PORT || 3000));
-  } else {
-    await app.listen(
-      Number(process.env.PORT || 3001),
-      process.env.HOST || "127.0.0.1",
-    );
-  }
+  await app.listen(
+    Number(process.env.PORT || 3001),
+    process.env.HOST || "127.0.0.1",
+  );
 }
 main().catch((e) => {
   console.error(e);

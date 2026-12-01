@@ -1,5 +1,5 @@
 import type { Product } from "@frequency/contracts";
-import { money, productImageOrigin } from "@frequency/api-client";
+import { apiOrigin, money } from "@frequency/api-client";
 import { ArrowUpRight, Plus } from "lucide-react";
 export function ProductCard({
   product,
@@ -21,7 +21,7 @@ export function ProductCard({
       >
         <img
           loading="lazy"
-          src={productImageOrigin + product.image}
+          src={apiOrigin + product.image}
           alt={product.name + " in " + product.finish}
         />
         {!small && (

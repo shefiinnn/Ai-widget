@@ -7,5 +7,4 @@ dist/
 *.log
 *.tsbuildinfo
 .local/
-.vercel/
 playwright-report/

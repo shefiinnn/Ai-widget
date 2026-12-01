@@ -4,8 +4,6 @@ export const apiOrigin =
   import.meta.env.VITE_API_ORIGIN || "http://localhost:3001";
 export const widgetOrigin =
   import.meta.env.VITE_WIDGET_ORIGIN || "http://localhost:5174";
-export const productImageOrigin =
-  import.meta.env.VITE_STOREFRONT_ORIGIN || apiOrigin;
 export class ApiError extends Error {
   constructor(
     readonly status: number,
