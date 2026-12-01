@@ -8,7 +8,7 @@ flowchart LR
   L --> W[Widget iframe]
   S -->|Catalogue| A[NestJS API]
   W -->|Session token and NDJSON stream| A
-  W -->|User opens window| C[Checkout page]
+  W -->|Merchant checkout overlay| C[Razorpay overlay on merchant page]
   C --> A
   A --> D[(PostgreSQL + Drizzle)]
   A --> M[Free OpenRouter or Groq]
@@ -28,7 +28,7 @@ flowchart LR
 
 UI and AI use the same cart service. Each mutating tool records a logical action key in the same transaction as its cart update. Per-session PostgreSQL advisory locks serialize concurrent updates. Absolute quantities are limited to 20 units per product. A revision counter changes with the bag.
 
-Checkout reserves an immutable order snapshot and amount in paise under that lock. A pending checkout for the same revision can be reused. The API creates the remote order in Test Mode, outside the transaction. The checkout window receives its context through an origin- and source-checked message. It sends the signed result to the API. Capture verification checks remote order, amount, currency and payment state. A signed raw-body webhook or a server lookup can finish the order. The database locks the order before marking it paid. Duplicate capture events are harmless. A bag changed since checkout is preserved.
+Checkout reserves an immutable order snapshot and amount in paise under that lock. A pending checkout for the same revision can be reused. The API creates the remote order in Test Mode, outside the transaction. The storefront loader opens Razorpay Standard Checkout over the merchant page. The iframe and loader exchange public order details and the signed result through origin- and source-checked messages. The visitor token stays in the iframe, which sends the result to the API. Capture verification checks remote order, amount, currency and payment state. A signed raw-body webhook or a server lookup can finish the order. The database locks the order before marking it paid. Duplicate capture events are harmless. A bag changed since checkout is preserved.
 
 ## Scale-out and operation
 
@@ -36,7 +36,7 @@ Serve images, loader and frontend assets from static hosting or a CDN. Route /v1
 
 This implementation uses PostgreSQL for quota windows, deduplication and cart serialization. That keeps the free local setup to one data service. Each API process allows 20 PostgreSQL pool connections. Budget database capacity across all replicas and preserve headroom for migrations and monitoring. Benchmark before increasing pool size. A shared cache or a separate quota store becomes justified if measurements show database contention.
 
-The catalogue uses a bounded query over six seeded products. Larger catalogues need paginated, indexed product search. The hosted production plan also needs a chosen retention policy, backups with restore tests, session expiry, multi-merchant provisioning if required, provider availability targets, and an ingress policy suited to the merchant. Browser CORS and a public widget ID are integration settings; private data access relies on visitor tokens. This project ships a single-merchant deployment.
+The catalogue uses a bounded query over 26 seeded products. Larger catalogues need paginated, indexed product search. The hosted production plan also needs a chosen retention policy, backups with restore tests, session expiry, multi-merchant provisioning if required, provider availability targets, and an ingress policy suited to the merchant. Browser CORS and a public widget ID are integration settings; private data access relies on visitor tokens. This project ships a single-merchant deployment.
 
 ## Operational measurements
 

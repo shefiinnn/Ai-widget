@@ -23,7 +23,7 @@ export interface ShoppingModel {
 const openRouterModel =
   process.env.OPENROUTER_MODEL || "google/gemma-4-31b-it:free";
 const groqModel = process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
-export const providerMode = process.env.AI_PROVIDER || "openrouter";
+export const providerMode = process.env.AI_PROVIDER || "groq";
 if (!["groq", "openrouter", "simulator", "catalogue"].includes(providerMode))
   throw Error("Unsupported AI_PROVIDER");
 if (

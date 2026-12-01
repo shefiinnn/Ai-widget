@@ -9,6 +9,8 @@ const url =
 if (!new URL(url).pathname.endsWith("_bench"))
   throw Error("Use a dedicated benchmark database.");
 const pool = new pg.Pool({ connectionString: url });
+const name = process.argv[2] || "latest";
+if (!/^[a-z0-9_-]+$/i.test(name)) throw Error("Invalid report name.");
 try {
   const result = await pool.query(`WITH cohort AS (
    SELECT id FROM sessions ORDER BY created DESC, id LIMIT 64
@@ -22,7 +24,7 @@ try {
  FROM turns t JOIN cohort c ON c.id=t.session`);
   const audit = result.rows[0];
   await writeFile(
-    "tests/load/results/peak-db-audit.json",
+    "tests/load/results/" + name + "-db-audit.json",
     JSON.stringify(audit, null, 2) + "\n",
   );
   console.log(audit);

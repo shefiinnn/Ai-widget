@@ -2,46 +2,13 @@
 import { chromium } from "playwright";
 import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
 export async function checkoutJourney(api) {
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "chrome",
     headless: true,
   });
-  const record = process.env.RECORD_CHECKOUT_FIXTURE === "1";
-  if (record) await mkdir(".local/fixture", { recursive: true });
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 840 },
-    ...(record && {
-      recordVideo: {
-        dir: ".local/fixture",
-        size: { width: 1280, height: 840 },
-      },
-    }),
-  });
+  const context = await browser.newContext();
   try {
-    if (record)
-      await context.addInitScript(() => {
-        if (window !== top) return;
-        addEventListener("DOMContentLoaded", () => {
-          const label = document.createElement("div");
-          label.textContent =
-            "Automated checkout test  /  simulated Razorpay response";
-          Object.assign(label.style, {
-            position: "fixed",
-            bottom: "18px",
-            left: "18px",
-            padding: "11px 16px",
-            borderRadius: "9px",
-            background: "#162e43",
-            color: "white",
-            font: "600 15px system-ui",
-            zIndex: "2147483646",
-            pointerEvents: "none",
-          });
-          document.body.append(label);
-        });
-      });
     await context.route("http://localhost:3001/v1/**", async (route) => {
       const req = route.request();
       const r = await route.fetch({
@@ -61,12 +28,21 @@ export async function checkoutJourney(api) {
       (route) =>
         route.fulfill({
           contentType: "application/javascript",
-          body: "window.Razorpay=class {constructor(options){this.options=options;}async open(){this.options.handler(await window.fixturePayment(this.options.order_id));}};",
+          body: "window.Razorpay=class {constructor(options){this.options=options;}open(){const overlay=document.createElement('button');overlay.textContent='Complete sandbox payment';document.body.append(overlay);overlay.onclick=async()=>{overlay.remove();this.options.handler(await window.fixturePayment(this.options.order_id));};}};",
         }),
     );
     await context.addInitScript(() => {
+      let attempts = 0;
       window.SpeechRecognition = class {
         start() {
+          if (++attempts === 2) {
+            this.onerror({ error: "not-allowed" });
+            this.onend();
+            return;
+          }
+          this.onstart();
+        }
+        stop() {
           this.onresult({ results: [[{ transcript: "Show my bag" }]] });
           this.onend();
         }
@@ -85,42 +61,51 @@ export async function checkoutJourney(api) {
       'iframe[title="Frequency shopping assistant"]',
     );
     await widget.getByRole("button", { name: "Increase Studio One" }).waitFor();
+    await widget.getByText("Bag updated.", { exact: true }).waitFor();
     await widget.getByRole("button", { name: "Chat", exact: true }).click();
     await widget.getByRole("button", { name: "Use voice input" }).click();
+    await widget
+      .getByRole("status")
+      .filter({ hasText: "Listening…" })
+      .waitFor();
+    assert.equal(await widget.locator(".recordingWave i").count(), 5);
+    await widget.getByRole("button", { name: "Stop listening" }).click();
     assert.equal(
       await widget.getByRole("textbox", { name: "Message" }).inputValue(),
       "Show my bag",
     );
-    await widget.getByRole("button", { name: /^Bag/ }).click();
-    const popupEvent = context.waitForEvent("page");
+    await widget.getByRole("button", { name: "Use voice input" }).click();
     await widget
-      .getByRole("button", { name: "Razorpay test checkout" })
+      .getByRole("alert")
+      .filter({ hasText: "Microphone access was denied" })
+      .waitFor();
+    await widget
+      .locator(".panelTabs")
+      .getByRole("button", { name: /^Bag/ })
       .click();
-    const popup = await popupEvent;
-    if (record) await popup.setViewportSize({ width: 1280, height: 840 });
-    await popup.getByRole("button", { name: /Pay.*in Test Mode/ }).waitFor();
-    if (record) await popup.waitForTimeout(5000);
-    await popup.getByRole("button", { name: /Pay.*in Test Mode/ }).click();
-    await popup
-      .getByText("Test payment confirmed. Return to your shopping bag.")
-      .waitFor();
-    if (record) await popup.waitForTimeout(5000);
-    const popupVideo = popup.video();
-    await popup.close();
-    if (record && popupVideo)
-      await popupVideo.saveAs(".local/fixture/popup.webm");
     await widget
-      .getByText("Test payment confirmed.", { exact: false })
+      .getByRole("heading", { name: "Your bag", exact: true })
       .waitFor();
+    await widget.getByRole("button", { name: "Checkout", exact: true }).click();
+    const completePayment = page.getByRole("button", {
+      name: "Complete sandbox payment",
+    });
+    await completePayment.waitFor();
+    assert.equal(
+      await widget.getByText("Awaiting test payment confirmation.").count(),
+      0,
+    );
+    await completePayment.click();
+    assert.equal(context.pages().length, 1);
     await widget.getByRole("heading", { name: "Your bag is empty" }).waitFor();
-    if (record) {
-      await page.waitForTimeout(6000);
-      const video = page.video();
-      await page.close();
-      await video.saveAs(".local/fixture/parent.webm");
-    }
+    assert.equal(
+      await widget
+        .getByText("Test payment confirmed.", { exact: false })
+        .count(),
+      0,
+    );
     console.log(
-      "PASS: browser speech transcript, iframe checkout popup, signed fixture payment and cleared bag.",
+      "PASS: browser speech transcript, storefront checkout overlay, signed fixture payment and cleared bag.",
     );
   } finally {
     await browser.close();

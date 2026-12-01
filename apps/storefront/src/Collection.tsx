@@ -32,12 +32,7 @@ export function Collection({
   return (
     <section className="collection" id="collection">
       <div className="collectionTop">
-        <div>
-          <p className="overline">Product catalogue</p>
-          <h2>
-            The collection<span>.</span>
-          </h2>
-        </div>
+        <h2>Shop audio</h2>
         <label className="search">
           <Search size={16} />
           <input

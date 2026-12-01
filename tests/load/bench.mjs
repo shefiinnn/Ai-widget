@@ -4,18 +4,23 @@ import { setTimeout as pause } from "node:timers/promises";
 import { existsSync } from "node:fs";
 const profiles = {
   smoke: [12, 10, 500],
+  "one-second": [116, 1, 5000],
   baseline: [12, 900, 5000],
   busy: [56, 3600, 5000],
   peak: [116, 1800, 5000],
   slow: [116, 60, 15000],
   verify: [116, 120, 5000],
+  million: [116, 1_000_000 / 116, 5000],
 };
 const profile = process.argv[2] || "smoke";
 if (!Object.hasOwn(profiles, profile))
-  throw Error("Choose smoke, baseline, busy, peak, slow or verify.");
+  throw Error(
+    "Choose smoke, one-second, baseline, busy, peak, slow, verify or million.",
+  );
 if (!existsSync("dist/server/apps/api/src/main.js"))
   throw Error("Run pnpm build:api first.");
 const [rate, seconds, delay] = profiles[profile];
+const targetCount = profile === "million" ? 1_000_000 : rate * seconds;
 const database =
   process.env.BENCH_DATABASE_URL ||
   "postgresql://frequency:localdev@127.0.0.1:55432/frequency_bench";
@@ -23,13 +28,23 @@ if (!new URL(database).pathname.endsWith("_bench"))
   throw Error("Use a dedicated database ending in _bench.");
 const port = Number(process.env.BENCH_PORT || 3302);
 const replicas = Number(
-  process.env.BENCH_REPLICAS || (profile === "peak" ? 2 : 1),
+  process.env.BENCH_REPLICAS ||
+    (["one-second", "peak", "million"].includes(profile) ? 2 : 1),
 );
 if (!Number.isInteger(replicas) || replicas < 1 || replicas > 4)
   throw Error("Choose 1 to 4 replicas.");
+const host = process.env.BENCH_HOST || "127.0.0.1";
+if (
+  !/^(127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/.test(
+    host,
+  )
+)
+  throw Error(
+    "BENCH_HOST must be loopback or a specific private IPv4 address.",
+  );
 const bases = Array.from(
   { length: replicas },
-  (_, i) => "http://127.0.0.1:" + (port + i) + "/v1",
+  (_, i) => "http://" + host + ":" + (port + i) + "/v1",
 );
 const env = {
   ...process.env,
@@ -37,7 +52,7 @@ const env = {
   AI_PROVIDER: "simulator",
   SIMULATOR_DELAY_MS: String(delay),
   PORT: String(port),
-  HOST: "127.0.0.1",
+  HOST: host,
   DB_POOL_MAX: String(Math.floor(20 / replicas)),
   OPENROUTER_API_KEY: "",
   GROQ_API_KEY: "",
@@ -89,7 +104,8 @@ try {
       LOAD_API: bases.join(","),
       RATE: String(rate),
       SECONDS: String(seconds),
-      RUN_NAME: profile,
+      MESSAGE_COUNT: String(targetCount),
+      RUN_NAME: process.env.BENCH_RUN_NAME || profile,
     },
     stdio: "inherit",
   });

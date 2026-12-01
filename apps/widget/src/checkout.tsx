@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-import { request, money } from "@frequency/api-client";
-import { Brand } from "@frequency/ui/Brand";
+import { request } from "@frequency/api-client";
+
 type Checkout = {
   id: string;
   order_id: string;
@@ -8,150 +7,87 @@ type Checkout = {
   key: string;
   currency: string;
 };
-type Context = { order: Checkout; token: string };
-type GatewayResult = {
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-};
-type RazorpayConstructor = new (options: Record<string, unknown>) => {
-  open: () => void;
-};
-export function launchCheckout(
+
+export async function launchCheckout(
   token: string,
   onOrder: (id: string) => void,
-  onError: (s: string) => void,
 ) {
-  const popup = window.open(
-    location.origin + "/?checkout=1",
-    "_blank",
-    "popup,width=510,height=710",
-  );
-  if (!popup) {
-    onError("Allow the checkout window, then try again.");
-    return;
-  }
-  let context: Context | undefined,
-    ready = false;
-  const deliver = () => {
-    if (ready && context)
-      popup.postMessage(
-        { type: "frequency:checkout", context },
-        location.origin,
-      );
-  };
-  const receive = (e: MessageEvent) => {
-    if (e.origin !== location.origin || e.source !== popup) return;
-    if (e.data?.type === "frequency:payment-ready") {
-      ready = true;
-      deliver();
-    }
-    if (e.data?.type === "frequency:received") cleanup();
-  };
-  const cleanup = () => {
-    window.removeEventListener("message", receive);
-    clearTimeout(timer);
-  };
-  const timer = setTimeout(cleanup, 30000);
-  window.addEventListener("message", receive);
-  request<Checkout>(
+  const storefront =
+    import.meta.env.VITE_STOREFRONT_ORIGIN || "http://localhost:5173";
+  if (
+    window.parent === window ||
+    new URLSearchParams(location.search).get("parent") !== storefront
+  )
+    throw Error("Open the shopping bag from the storefront to check out.");
+
+  const order = await request<Checkout>(
     "/checkout",
     { method: "POST", body: JSON.stringify({ attempt: crypto.randomUUID() }) },
     token,
-  )
-    .then((order) => {
-      context = { order, token };
-      onOrder(order.id);
-      deliver();
-    })
-    .catch((e) => {
-      cleanup();
-      popup.close();
-      onError(e.message);
-    });
-}
-export function CheckoutPage() {
-  const [context, setContext] = useState<Context>(),
-    [status, setStatus] = useState("Connecting to your shopping bag…"),
-    [ready, setReady] = useState(false);
-  useEffect(() => {
-    const receive = (e: MessageEvent) => {
+  );
+  onOrder(order.id);
+
+  const result = await new Promise<{
+    payment: string;
+    signature: string;
+  } | null>((resolve, reject) => {
+    const attempt = crypto.randomUUID();
+    const cleanup = () => {
+      window.removeEventListener("message", receive);
+      clearTimeout(timer);
+    };
+    const receive = (event: MessageEvent) => {
       if (
-        e.origin !== location.origin ||
-        e.source !== window.opener ||
-        e.data?.type !== "frequency:checkout"
+        event.source !== window.parent ||
+        event.origin !== storefront ||
+        event.data?.type !== "frequency:checkout-result" ||
+        event.data.attempt !== attempt
       )
         return;
-      setContext(e.data.context);
-      setStatus("Complete this purchase using Razorpay Test Mode.");
-      window.opener.postMessage(
-        { type: "frequency:received" },
-        location.origin,
-      );
+      cleanup();
+      if (event.data.status === "dismissed") resolve(null);
+      else if (
+        event.data.status === "paid" &&
+        typeof event.data.payment === "string" &&
+        typeof event.data.signature === "string"
+      )
+        resolve({
+          payment: event.data.payment,
+          signature: event.data.signature,
+        });
+      else reject(Error("Checkout could not open. Please try again."));
     };
-    window.addEventListener("message", receive);
-    window.opener?.postMessage(
-      { type: "frequency:payment-ready" },
-      location.origin,
+    const timer = setTimeout(
+      () => {
+        cleanup();
+        window.parent.postMessage(
+          { type: "frequency:checkout-timeout", attempt },
+          storefront,
+        );
+        reject(
+          Error(
+            "The checkout timed out. Check your order status or try again.",
+          ),
+        );
+      },
+      15 * 60 * 1000,
     );
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => setReady(true);
-    script.onerror = () =>
-      setStatus("Razorpay checkout could not load. Reopen checkout to retry.");
-    document.head.append(script);
-    return () => window.removeEventListener("message", receive);
-  }, []);
-  function pay() {
-    if (!context) return;
-    const { order, token } = context;
-    const Razorpay = (window as unknown as { Razorpay: RazorpayConstructor })
-      .Razorpay;
-    new Razorpay({
-      key: order.key,
-      order_id: order.order_id,
-      amount: order.amount,
-      currency: order.currency,
-      name: "Frequency",
-      description: "Test purchase",
-      modal: {
-        ondismiss: () => setStatus("Checkout dismissed. Your bag is saved."),
+    window.addEventListener("message", receive);
+    const { key, order_id, amount, currency } = order;
+    window.parent.postMessage(
+      {
+        type: "frequency:checkout",
+        attempt,
+        order: { key, order_id, amount, currency },
       },
-      handler: async (result: GatewayResult) => {
-        try {
-          const r = await request<{ status: string }>(
-            "/orders/" + order.id + "/verify",
-            {
-              method: "POST",
-              body: JSON.stringify({
-                payment: result.razorpay_payment_id,
-                signature: result.razorpay_signature,
-              }),
-            },
-            token,
-          );
-          setStatus(
-            r.status === "paid"
-              ? "Test payment confirmed. Return to your shopping bag."
-              : "Payment pending confirmation. Return to your shopping bag.",
-          );
-          setContext(undefined);
-        } catch {
-          setStatus("Checking payment status. Return to your shopping bag.");
-        }
-      },
-    }).open();
-  }
-  return (
-    <main className="checkoutPage">
-      <Brand />
-      <p className="overline">Test checkout</p>
-      <h1>Order review</h1>
-      <p>{status}</p>
-      {context && (
-        <button className="pill" disabled={!ready} onClick={pay}>
-          Pay {money(context.order.amount)} in Test Mode
-        </button>
-      )}
-    </main>
+      storefront,
+    );
+  });
+  if (!result) return "dismissed";
+  await request(
+    "/orders/" + order.id + "/verify",
+    { method: "POST", body: JSON.stringify(result) },
+    token,
   );
+  return "submitted";
 }

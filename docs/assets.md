@@ -1,6 +1,8 @@
 # Asset credits
 
-The catalogue is fictional. Images illustrate the demo products.
+The catalogue is fictional. The 20 expansion products use original AI-generated studio packshots. The six photographs below illustrate the initial catalogue.
+
+The expansion packshots were generated as a single five-column, four-row contact sheet using the built-in image generation tool, then exported as individual JPEGs. The prompt specified 20 distinct audio products in catalogue order, centered on coordinated studio backgrounds with soft shadows and without logos, props or lettering.
 
 | Product | Source |
 | --- | --- |

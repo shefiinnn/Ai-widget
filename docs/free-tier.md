@@ -1,6 +1,6 @@
 # Free services and key setup
 
-## OpenRouter primary provider
+## Optional OpenRouter provider
 
 Create a free account, open Keys, and create a key. Enter the secret in the root .env file and restart the API. This workflow uses a zero-purchase account. Keep keys out of chat, source control and frontend variables. [OpenRouter keys](https://openrouter.ai/settings/keys)
 
@@ -16,7 +16,7 @@ OpenRouter documents 20 requests/minute and 50 requests/day for the tier with le
 
 Run `pnpm check:providers` to verify the selected model and read the account's reported free allowance. This makes no generation or payment request and never prints credentials. Then send “Show me headphones under ₹3,000,” followed by “Add Studio One to my bag.” Check for a Frequency AI reply and a single unit added to the bag. Health reports configuration. A completed AI-labelled reply verifies an actual provider response.
 
-## Optional Groq Free Plan
+## Default provider · Groq Free Plan
 
 Use AI_PROVIDER=groq, GROQ_API_KEY and GROQ_MODEL=qwen/qwen3.8-27b on a Free Plan organization. On 1 December 2026 Groq listed 30 RPM, 1,000 RPD, 8,000 TPM and 200,000 TPD for this tool-capable model. Confirm your organization's limits. The adapter reserves a conservative token estimate and can reach its local budget earlier. Provider selection is explicit. [Rate limits](https://console.groq.com/docs/rate-limits) · [Tool support](https://console.groq.com/docs/tool-use/overview)
 

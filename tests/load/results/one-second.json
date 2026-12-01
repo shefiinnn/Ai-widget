@@ -1,0 +1,40 @@
+{
+  "replicas": 2,
+  "targets": [
+    "http://10.159.26.241:3350/v1",
+    "http://10.159.26.241:3351/v1"
+  ],
+  "revision": "19fac73",
+  "simulatorDelayMs": 5000,
+  "server": {
+    "peakRssMiB": 253,
+    "cpuSeconds": 2,
+    "peakPoolConnections": 20,
+    "maxPoolWaiters": 0
+  },
+  "date": "2026-12-01T09:58:15.148Z",
+  "mode": "simulator",
+  "rate": 116,
+  "seconds": 1,
+  "offered": 116,
+  "dispatchedInWindow": 116,
+  "firstEventInWindow": 115,
+  "completedInWindow": 0,
+  "completed": 116,
+  "errors": 0,
+  "dropped": 0,
+  "peakActive": 116,
+  "p95TurnMs": 5694,
+  "p95FirstEventMs": 680,
+  "p95CartReadMs": 9,
+  "cartFailures": 0,
+  "maxLaunchLagMs": 15,
+  "elapsedSeconds": 6.0865347000000005,
+  "host": {
+    "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+    "logicalCPUs": 8,
+    "memoryGiB": 16,
+    "platform": "win32"
+  },
+  "sampleErrors": []
+}

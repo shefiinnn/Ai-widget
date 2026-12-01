@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Volume2 } from "lucide-react";
+import { Square, Volume2 } from "lucide-react";
+import { notifyError } from "./notifications";
 type Recognition = {
   lang: string;
   interimResults: boolean;
   onresult:
     | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
     | null;
+  onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   start: () => void;
+  stop: () => void;
   abort: () => void;
 };
 type VoiceWindow = Window & {
@@ -44,71 +47,96 @@ export function ReadAloud({ text }: { text: string }) {
     </button>
   );
 }
-export function VoiceInput({
-  onText,
-  onNotice,
-}: {
-  onText: (s: string) => void;
-  onNotice: (s: string) => void;
-}) {
-  const rec = useRef<Recognition | null>(null),
-    [listening, setListening] = useState(false);
+export function useVoiceInput(onText: (text: string) => void) {
+  const recognition = useRef<Recognition | null>(null);
+  const [phase, setPhase] = useState<
+    "idle" | "starting" | "recording" | "finishing"
+  >("idle");
+
   useEffect(() => {
-    const stop = () => {
-      rec.current?.abort();
-      stopSpeech();
-    };
-    window.addEventListener("frequency:hide", stop);
+    function cancel() {
+      const active = recognition.current;
+      if (!active) return;
+      recognition.current = null;
+      active.abort();
+    }
+    function hide() {
+      cancel();
+      setPhase("idle");
+    }
+    window.addEventListener("frequency:hide", hide);
     return () => {
-      window.removeEventListener("frequency:hide", stop);
-      stop();
+      window.removeEventListener("frequency:hide", hide);
+      cancel();
     };
   }, []);
+
   function toggle() {
-    if (listening) {
-      rec.current?.abort();
+    const active = recognition.current;
+    if (active) {
+      if (phase === "recording") {
+        setPhase("finishing");
+        active.stop();
+      } else if (phase === "starting") {
+        recognition.current = null;
+        active.abort();
+        setPhase("idle");
+      }
       return;
     }
-    const w = window as VoiceWindow,
-      Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) {
-      onNotice(
-        "Voice input is unavailable in this browser. Type your message below.",
-      );
+
+    const browser = window as VoiceWindow;
+    const Recognition =
+      browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    if (!Recognition) {
+      notifyError("Voice input is unavailable in this browser.", "microphone");
       return;
     }
+
     stopSpeech();
-    const r = new Ctor();
-    rec.current = r;
-    r.lang = navigator.language || "en-IN";
-    r.interimResults = false;
-    r.onresult = (e) =>
-      onText(Array.from(e.results, (x) => x[0].transcript).join(" "));
-    r.onend = () => setListening(false);
-    r.onerror = (e) => {
-      setListening(false);
-      onNotice(
-        e.error === "not-allowed"
-          ? "Microphone access was denied. You can type instead."
-          : "Voice input stopped. Try again or type your message.",
-      );
+    const session = new Recognition();
+    recognition.current = session;
+    session.lang = navigator.language || "en-IN";
+    session.interimResults = false;
+    function finish() {
+      if (recognition.current !== session) return;
+      recognition.current = null;
+      setPhase("idle");
+    }
+    session.onstart = () => {
+      if (recognition.current === session) setPhase("recording");
     };
+    session.onresult = ({ results }) => {
+      if (recognition.current !== session) return;
+      const text = Array.from(results, (result) => result[0].transcript)
+        .join(" ")
+        .trim();
+      if (text) onText(text);
+    };
+    session.onend = finish;
+    session.onerror = ({ error }) => {
+      if (recognition.current !== session) return;
+      finish();
+      if (error === "aborted") return;
+      const message =
+        error === "not-allowed"
+          ? "Microphone access was denied. You can type instead."
+          : error === "no-speech"
+            ? "No speech detected. Try again."
+            : "Voice input stopped. Try again or type your message.";
+      notifyError(message, "microphone");
+    };
+    setPhase("starting");
     try {
-      r.start();
-      onNotice("");
-      setListening(true);
+      session.start();
     } catch {
-      onNotice("Microphone unavailable. You can type instead.");
+      finish();
+      notifyError(
+        "Microphone unavailable. You can type instead.",
+        "microphone",
+      );
     }
   }
-  return (
-    <button
-      type="button"
-      className="iconButton"
-      aria-label={listening ? "Stop listening" : "Use voice input"}
-      onClick={toggle}
-    >
-      {listening ? <Square size={16} /> : <Mic size={16} />}
-    </button>
-  );
+
+  return { phase, toggle };
 }

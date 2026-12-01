@@ -7,7 +7,7 @@
     const launcher = document.createElement("button");
     launcher.type = "button";
     launcher.setAttribute("aria-label", "Open shopping assistant");
-    launcher.textContent = "✦  Ask Frequency";
+    launcher.textContent = "Ask Frequency";
     launcher.style.cssText =
       "position:fixed;bottom:20px;right:22px;z-index:2147483000;background:#182e43;color:#fff;border:1px solid #48647b;box-shadow:0 7px 24px #12283a33;border-radius:30px;padding:14px 21px;font:600 14px system-ui;cursor:pointer";
     document.body.append(launcher);
@@ -15,6 +15,74 @@
       ready = false,
       pending,
       returnFocus;
+    let gatewayScript, activeCheckout;
+
+    function loadGateway() {
+      if (!gatewayScript) {
+        gatewayScript = new Promise((resolve, reject) => {
+          const sdk = document.createElement("script");
+          sdk.src = "https://checkout.razorpay.com/v1/checkout.js";
+          sdk.onload = () => resolve(window.Razorpay);
+          sdk.onerror = () => {
+            sdk.remove();
+            gatewayScript = undefined;
+            reject(new Error("Checkout script unavailable"));
+          };
+          document.head.append(sdk);
+        });
+      }
+      return gatewayScript;
+    }
+
+    async function openCheckout(attempt, order) {
+      const reply = (status, extra) =>
+        frame.contentWindow.postMessage(
+          { type: "frequency:checkout-result", attempt, status, ...extra },
+          origin,
+        );
+      if (
+        activeCheckout ||
+        !order?.key?.startsWith("rzp_test_") ||
+        !order.order_id?.startsWith("order_") ||
+        order.currency !== "INR" ||
+        !Number.isSafeInteger(order.amount) ||
+        order.amount <= 0
+      ) {
+        reply("error");
+        return;
+      }
+      const finish = (status, extra) => {
+        if (activeCheckout?.attempt !== attempt) return;
+        activeCheckout = undefined;
+        frame.style.visibility = "";
+        frame.focus();
+        reply(status, extra);
+      };
+      activeCheckout = { attempt, finish };
+      try {
+        const Razorpay = await loadGateway();
+        if (activeCheckout?.attempt !== attempt) return;
+        const payment = new Razorpay({
+          key: order.key,
+          order_id: order.order_id,
+          amount: order.amount,
+          currency: order.currency,
+          name: "Frequency",
+          description: "Test purchase",
+          modal: { ondismiss: () => finish("dismissed") },
+          handler: (result) =>
+            finish("paid", {
+              payment: result.razorpay_payment_id,
+              signature: result.razorpay_signature,
+            }),
+        });
+        activeCheckout.payment = payment;
+        frame.style.visibility = "hidden";
+        payment.open();
+      } catch {
+        finish("error");
+      }
+    }
     function fit() {
       if (!frame) return;
       const mobile = innerWidth < 540;
@@ -77,6 +145,19 @@
         }
       }
       if (e.data?.type === "frequency:close") close();
+      if (
+        e.data?.type === "frequency:checkout" &&
+        typeof e.data.attempt === "string"
+      )
+        void openCheckout(e.data.attempt, e.data.order);
+      if (
+        e.data?.type === "frequency:checkout-timeout" &&
+        activeCheckout?.attempt === e.data.attempt
+      ) {
+        const { payment, finish } = activeCheckout;
+        finish("dismissed");
+        payment?.close?.();
+      }
     });
     launcher.onclick = () => open();
     window.FrequencyWidget = { open, close };

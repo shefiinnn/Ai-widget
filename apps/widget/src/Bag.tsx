@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Minus, Plus, ShoppingBag } from "lucide-react";
-import {
-  apiOrigin,
-  money,
-  request,
-  cartQuery,
-} from "@frequency/api-client";
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { notifyError } from "./notifications";
+import { apiOrigin, money, request, cartQuery } from "@frequency/api-client";
 import type { Cart } from "@frequency/contracts";
 import { launchCheckout } from "./checkout";
 export function Bag({
@@ -22,8 +18,8 @@ export function Bag({
   disabled: boolean;
   browse: () => void;
 }) {
-  const [error, setError] = useState(""),
-    [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [order, setOrder] = useState(() => {
     try {
       return sessionStorage.getItem("frequency:order:" + token) || "";
@@ -35,7 +31,10 @@ export function Bag({
     queryKey: ["order", order, token],
     enabled: !!order,
     queryFn: () => request<{ status: string }>("/orders/" + order, {}, token),
-    refetchInterval: (q) => (q.state.data?.status === "pending" ? 5000 : false),
+    refetchInterval: (q) =>
+      !dismissed && (!q.state.data || q.state.data.status === "pending")
+        ? 5000
+        : false,
     retry: 1,
   });
   const client = useQueryClient();
@@ -45,20 +44,7 @@ export function Bag({
   }, [client, status.data?.status, token]);
   return (
     <div className="bagPanel">
-      <p className="overline">Shopping bag</p>
       <h2>Your bag</h2>
-      {order && (
-        <p className="notice" role="status">
-          {status.isError
-            ? "Order status unavailable."
-            : status.data?.status === "paid"
-              ? "Test payment confirmed."
-              : "Awaiting test payment confirmation."}{" "}
-          <button className="link" onClick={() => status.refetch()}>
-            Refresh
-          </button>
-        </p>
-      )}
       {!bag ? (
         <p>Loading bag…</p>
       ) : bag.items.length === 0 ? (
@@ -96,11 +82,13 @@ export function Bag({
                 </div>
               </div>
               <button
-                className="remove"
+                type="button"
+                className="iconButton remove"
+                aria-label={`Remove ${product.name} from bag`}
                 disabled={disabled}
                 onClick={() => change(product.id, 0)}
               >
-                Remove
+                <Trash2 size={17} aria-hidden="true" />
               </button>
             </div>
           ))}
@@ -111,33 +99,34 @@ export function Bag({
           <button
             className="pill w-full"
             disabled={opening || disabled}
-            onClick={() => {
-              setError("");
+            onClick={async () => {
+              setDismissed(false);
               setOpening(true);
-              launchCheckout(
-                token,
-                (id) => {
-                  setOpening(false);
+              try {
+                const result = await launchCheckout(token, (id) => {
                   setOrder(id);
                   try {
                     sessionStorage.setItem("frequency:order:" + token, id);
                   } catch {}
-                },
-                (e) => {
-                  setOpening(false);
-                  setError(e);
-                },
-              );
+                });
+                if (result === "submitted") {
+                  await client.invalidateQueries({ queryKey: ["order"] });
+                } else setDismissed(true);
+              } catch (error) {
+                notifyError(
+                  error instanceof Error
+                    ? error.message
+                    : "Checkout could not open.",
+                  "checkout",
+                );
+              } finally {
+                setOpening(false);
+              }
             }}
           >
-            Razorpay test checkout
+            {opening ? "Checkout in progress…" : "Checkout"}
           </button>
         </>
-      )}
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
       )}
     </div>
   );

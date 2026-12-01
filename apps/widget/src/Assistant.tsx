@@ -1,3 +1,5 @@
+import toast from "react-hot-toast";
+import { notifyError } from "./notifications";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, MessageCircle, ShoppingBag, X } from "lucide-react";
@@ -56,7 +58,6 @@ export function Assistant() {
     catalogue = useQuery(productQuery);
   const [view, setView] = useState<"chat" | "catalogue" | "bag">("chat"),
     [draft, setDraft] = useState(""),
-    [notice, setNotice] = useState(""),
     [live, setLive] = useState<InFlight>(),
     [expanded, setExpanded] = useState<Product | null>(null);
   const busy = useRef(false);
@@ -69,9 +70,9 @@ export function Assistant() {
       ),
     onSuccess: (value) => {
       client.setQueryData(cartQuery(token).queryKey, value);
-      setNotice("Bag updated.");
+      toast.success("Bag updated.", { id: "bag" });
     },
-    onError: (e) => setNotice(e.message),
+    onError: (e) => notifyError(e.message, "bag"),
   });
   const add = async (id: string) => {
     if (!token) return;
@@ -85,9 +86,12 @@ export function Assistant() {
         token,
       );
       client.setQueryData(cartQuery(token).queryKey, updated);
-      setNotice("Bag updated.");
+      toast.success("Bag updated.", { id: "bag" });
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not update your bag.");
+      notifyError(
+        e instanceof Error ? e.message : "Could not update your bag.",
+        "bag",
+      );
     }
   };
   const action = useRef(add);
@@ -103,7 +107,7 @@ export function Assistant() {
       }
       if (e.data?.type !== "frequency:open") return;
       const a = e.data.action;
-      setNotice("");
+
       setExpanded(null);
       if (a.view === "add" && typeof a.productId === "string") {
         setView("bag");
@@ -131,7 +135,7 @@ export function Assistant() {
     if (!text || !token || busy.current) return;
     busy.current = true;
     setDraft("");
-    setNotice("");
+
     setLive({ id, text, answer: "", products: [] });
     try {
       await streamTurn(token, id, text, (event) => {
@@ -194,7 +198,6 @@ export function Assistant() {
             onClick={() => {
               setView(v);
               setExpanded(null);
-              setNotice("");
             }}
           >
             <Icon size={15} />
@@ -208,11 +211,6 @@ export function Assistant() {
           <button onClick={() => sessionState.refetch()} className="link">
             Reconnect
           </button>
-        </p>
-      )}
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
         </p>
       )}
       <div className="panelScroll">
@@ -262,7 +260,6 @@ export function Assistant() {
           draft={draft}
           disabled={!token || (!!live && !live.error)}
           onChange={setDraft}
-          onNotice={setNotice}
           onSend={send}
         />
       )}

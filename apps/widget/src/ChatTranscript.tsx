@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AudioLines, Headphones } from "lucide-react";
+import { Headphones } from "lucide-react";
 import type { Turn, Product, Reply } from "@frequency/contracts";
 import { ReadAloud } from "./voice";
 import { ProductResults, type ProductActions } from "./ProductResults";
@@ -16,6 +16,21 @@ const labels: Record<Reply["mode"], string> = {
   openrouter: "Frequency AI",
   groq: "Frequency AI",
 };
+function ReplyText({ text }: { text: string }) {
+  return (
+    <p>
+      {text
+        .split(/(\*\*[^*]+\*\*)/g)
+        .map((part, index) =>
+          part.startsWith("**") && part.endsWith("**") ? (
+            <strong key={index}>{part.slice(2, -2)}</strong>
+          ) : (
+            part
+          ),
+        )}
+    </p>
+  );
+}
 export function ChatTranscript({
   turns,
   live,
@@ -35,16 +50,12 @@ export function ChatTranscript({
   }, [live, turns]);
   return (
     <div className="messages">
-      <div className="welcome">
-        <div className="welcomeIcon">
-          <AudioLines size={24} />
+      {!turns.length && !live && (
+        <div className="welcome">
+          <h2>Find your next pair</h2>
+          <p>Ask about a product, compare options, or check your bag.</p>
         </div>
-        <p className="overline">Listening assistant</p>
-        <h2>What sounds good?</h2>
-        <p>
-          Find the right audio gear, compare products, or ask about your bag.
-        </p>
-      </div>
+      )}
       {!turns.length && !live && (
         <button
           className="suggest"
@@ -60,14 +71,19 @@ export function ChatTranscript({
             <div className="exchange" key={row.id}>
               <p className="userBubble">{row.prompt}</p>
               <div className="answer">
-                <small className="mode">{labels[row.reply.mode]}</small>
-                <p>{row.reply.text}</p>
+                {(row.reply.mode === "catalogue" ||
+                  row.reply.mode === "simulator") && (
+                  <small className="mode">{labels[row.reply.mode]}</small>
+                )}
+                <ReplyText text={row.reply.text} />
                 <ProductResults
                   items={row.reply.products}
                   onAdd={onAdd}
                   onDetails={onDetails}
                 />
-                <ReadAloud text={row.reply.text} />
+                <ReadAloud
+                  text={row.reply.text.replace(/\*\*([^*]+)\*\*/g, "$1")}
+                />
               </div>
             </div>
           ),
@@ -76,7 +92,9 @@ export function ChatTranscript({
         <div className="exchange">
           <p className="userBubble">{live.text}</p>
           <div className="answer">
-            <p>{live.answer || live.error || "Finding your answer…"}</p>
+            <ReplyText
+              text={live.answer || live.error || "Finding your answer…"}
+            />
             <ProductResults
               items={live.products}
               onAdd={onAdd}

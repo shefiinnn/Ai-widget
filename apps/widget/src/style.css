@@ -47,23 +47,13 @@
 }
 .messages,
 .bagPanel,
-.expanded,
-.checkoutPage {
+.expanded {
   padding: 20px;
 }
 .welcome {
   background: #e2ecee;
   padding: 20px;
   border-radius: 15px;
-}
-.welcomeIcon {
-  background: #c9dddf;
-  width: 43px;
-  height: 43px;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  margin-bottom: 20px;
 }
 .overline,
 .mode {
@@ -75,8 +65,7 @@
   color: #4d6271;
 }
 .welcome h2,
-.bagPanel h2,
-.checkoutPage h1 {
+.bagPanel h2 {
   font-size: 29px;
   line-height: 1.15;
   font-weight: 650;
@@ -85,8 +74,7 @@
 }
 .welcome p:last-child,
 .answer,
-.expanded p,
-.checkoutPage p {
+.expanded p {
   font-size: 14px;
   line-height: 1.6;
 }
@@ -138,13 +126,85 @@
   border-top: 1px solid #d2dcd9;
   background: white;
 }
-.composer input {
+.composerField {
   min-width: 0;
   flex: 1;
-  padding: 9px;
+}
+.composerField textarea,
+.composerRecording {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
   background: #f1f4f3;
   border-radius: 10px;
   font-size: 14px;
+  line-height: 22px;
+}
+.composerField textarea {
+  display: block;
+  resize: vertical;
+  max-height: 104px;
+}
+.composerField textarea[hidden] {
+  display: none;
+}
+.composerRecording {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: #f9efed;
+  color: #882f24;
+  font-weight: 600;
+}
+.composerMic[aria-pressed="true"] {
+  color: #882f24;
+  border-color: #dbb3ab;
+}
+.composerMic,
+.composer .send {
+  flex-shrink: 0;
+}
+.recordingWave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+.recordingWave i {
+  width: 3px;
+  height: 16px;
+  border-radius: 3px;
+  background: currentColor;
+  animation: recording-pulse 880ms ease-in-out infinite alternate;
+}
+.recordingWave i:nth-child(2n) {
+  animation-delay: -540ms;
+}
+.recordingWave i:nth-child(3) {
+  animation-delay: -280ms;
+}
+.recordingWave i:nth-child(5) {
+  animation-delay: -690ms;
+}
+@keyframes recording-pulse {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recordingWave i {
+    animation: none;
+  }
+  .recordingWave i:nth-child(2n) {
+    height: 9px;
+  }
+}
+.widgetToast {
+  font-size: 13px;
+  font-weight: 600;
 }
 .send {
   width: 34px;
@@ -172,13 +232,18 @@
   border-radius: 9px;
 }
 .bagRow p,
-.remove,
 .stepper {
   font-size: 13px;
 }
 .remove {
   margin-left: auto;
-  text-decoration: underline;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.remove:hover:not(:disabled) {
+  background: #f9efed;
+  color: #882f24;
 }
 .stepper,
 .total {
@@ -198,14 +263,4 @@
   justify-items: center;
   gap: 12px;
   padding: 55px 0;
-}
-.checkoutPage {
-  max-width: 440px;
-  margin: auto;
-}
-.checkoutPage > .overline {
-  margin-top: 40px;
-}
-.checkoutPage .pill {
-  margin-top: 20px;
 }

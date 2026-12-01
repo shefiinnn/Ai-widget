@@ -1,5 +1,5 @@
 import "dotenv/config";
-const provider = process.env.AI_PROVIDER || "openrouter";
+const provider = process.env.AI_PROVIDER || "groq";
 const timeout = () => AbortSignal.timeout(10000);
 async function read(url, token) {
   const response = await fetch(url, {

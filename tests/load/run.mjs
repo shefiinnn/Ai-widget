@@ -7,6 +7,18 @@ const bases = (process.env.LOAD_API || "http://localhost:3002/v1").split(",");
 const base = bases[0];
 const rate = Number(process.env.RATE || 116),
   seconds = Number(process.env.SECONDS || 60);
+const offered = Number(process.env.MESSAGE_COUNT || Math.round(rate * seconds));
+if (
+  !(
+    rate > 0 &&
+    Number.isFinite(rate) &&
+    Number.isSafeInteger(offered) &&
+    offered > 0
+  )
+)
+  throw Error("Provide a positive rate and a positive whole message count.");
+const name = process.env.RUN_NAME || "local";
+if (!/^[a-z0-9_-]+$/i.test(name)) throw Error("Invalid RUN_NAME");
 for (const target of bases) {
   if ((await (await fetch(target + "/health")).json()).provider !== "simulator")
     throw Error("Benchmark requires simulator mode on every replica");
@@ -30,9 +42,15 @@ let active = 0,
   missed = 0,
   cartFailures = 0,
   launchLag = 0;
+let errorCount = 0;
+const arrivalWindowMs = (offered / rate) * 1000;
+let dispatchedInWindow = 0;
+let firstEventInWindow = 0;
+let completedInWindow = 0;
 async function turn(i) {
   const target = bases[(i + Math.floor(i / 64)) % bases.length];
   const start = performance.now();
+  if (start < arrivalDeadline) dispatchedInWindow++;
   active++;
   peak = Math.max(peak, active);
   try {
@@ -60,7 +78,9 @@ async function turn(i) {
         const event = JSON.parse(buffer.slice(0, line));
         buffer = buffer.slice(line + 1);
         if (!firstSeen) {
-          first.push(performance.now() - start);
+          const receivedAt = performance.now();
+          first.push(receivedAt - start);
+          if (receivedAt < arrivalDeadline) firstEventInWindow++;
           firstSeen = true;
         }
         if (event.type === "done" && event.reply.mode === "simulator")
@@ -68,16 +88,26 @@ async function turn(i) {
       }
     }
     if (!done) throw Error("Missing completion");
-    durations.push(performance.now() - start);
+    const completedAt = performance.now();
+    durations.push(completedAt - start);
+    if (completedAt < arrivalDeadline) completedInWindow++;
     if (i % 20 === 0) {
       const time = performance.now();
-      const r = await fetch(target + "/cart", { headers });
-      await r.text();
-      if (r.ok) cartTimes.push(performance.now() - time);
-      else cartFailures++;
+      try {
+        const r = await fetch(target + "/cart", {
+          headers,
+          signal: AbortSignal.timeout(10000),
+        });
+        await r.text();
+        if (r.ok) cartTimes.push(performance.now() - time);
+        else cartFailures++;
+      } catch {
+        cartFailures++;
+      }
     }
   } catch (e) {
-    errors.push(String(e));
+    errorCount++;
+    if (errors.length < 3) errors.push(String(e));
   } finally {
     active--;
   }
@@ -118,15 +148,25 @@ const sampling = startStats
   : undefined;
 const start = performance.now(),
   jobs = new Set();
+const arrivalDeadline = start + arrivalWindowMs;
 // Dispatch all arrivals that became due during one operating-system timer tick.
 // On Windows, sleeping once for every overdue arrival can create permanent lag.
 let next = 0;
-while (next < rate * seconds) {
+const status = () => ({
+  offered,
+  dispatched: next - missed,
+  completed: durations.length,
+  errors: errorCount,
+  dropped: missed,
+  active,
+});
+const progress = setInterval(
+  () => console.log(JSON.stringify(status())),
+  60_000,
+);
+while (next < offered) {
   const now = performance.now();
-  const due = Math.min(
-    rate * seconds,
-    Math.floor(((now - start) * rate) / 1000) + 1,
-  );
+  const due = Math.min(offered, Math.floor(((now - start) * rate) / 1000) + 1);
   while (next < due) {
     const index = next++;
     const lag = now - (start + (index * 1000) / rate);
@@ -138,11 +178,12 @@ while (next < rate * seconds) {
     const job = turn(index).finally(() => jobs.delete(job));
     jobs.add(job);
   }
-  if (next < rate * seconds)
+  if (next < offered)
     await delay(Math.max(1, start + (next * 1000) / rate - performance.now()));
 }
 await Promise.all(jobs);
 clearInterval(sampling);
+clearInterval(progress);
 const endStats = await stats();
 let revision = "unknown";
 try {
@@ -154,6 +195,7 @@ const p95 = (a) =>
   Math.round(a.sort((a, b) => a - b)[Math.floor(a.length * 0.95)] || 0);
 const report = {
   replicas: bases.length,
+  targets: bases,
   revision,
   simulatorDelayMs: Number(process.env.SIMULATOR_DELAY_MS || 5000),
   server:
@@ -183,9 +225,12 @@ const report = {
   mode: "simulator",
   rate,
   seconds,
-  offered: rate * seconds,
+  offered,
+  dispatchedInWindow,
+  firstEventInWindow,
+  completedInWindow,
   completed: durations.length,
-  errors: errors.length,
+  errors: errorCount,
   dropped: missed,
   peakActive: peak,
   p95TurnMs: p95(durations),
@@ -204,8 +249,9 @@ const report = {
 };
 await mkdir("tests/load/results", { recursive: true });
 await writeFile(
-  "tests/load/results/" + (process.env.RUN_NAME || "local") + ".json",
+  "tests/load/results/" + name + ".json",
   JSON.stringify(report, null, 2) + "\n",
 );
 console.log(report);
-if (missed || errors.length || cartFailures) process.exitCode = 1;
+if (missed || errorCount || cartFailures || durations.length !== offered)
+  process.exitCode = 1;
