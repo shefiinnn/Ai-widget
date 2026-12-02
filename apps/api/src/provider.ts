@@ -162,7 +162,11 @@ export const shoppingModel: ShoppingModel = {
       ...(withTools ? { tools: definitions } : {}),
       stream: !!onText,
     };
-    await reserve(Buffer.byteLength(JSON.stringify(body)) + 400);
+    // The JSON payload contains multiple bytes per token in ordinary shopping
+    // prompts. Reserve a padded estimate and the full completion allowance.
+    // Groq still enforces the account's actual token quota and returns 429.
+    const inputBytes = Buffer.byteLength(JSON.stringify(body));
+    await reserve(Math.ceil(inputBytes / 2) + 400);
     const url = isRouter
       ? "https://openrouter.ai/api/v1/chat/completions"
       : "https://api.groq.com/openai/v1/chat/completions";
