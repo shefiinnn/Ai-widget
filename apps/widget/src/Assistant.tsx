@@ -11,7 +11,7 @@ import {
   request,
   streamTurn,
 } from "@frequency/api-client";
-import type { Cart, Product } from "@frequency/contracts";
+import type { Cart, Product, Turn } from "@frequency/contracts";
 import { ProductResults } from "./ProductResults";
 import { Brand } from "@frequency/ui/Brand";
 import { Bag } from "./Bag";
@@ -58,9 +58,40 @@ export function Assistant() {
     catalogue = useQuery(productQuery);
   const [view, setView] = useState<"chat" | "catalogue" | "bag">("chat"),
     [draft, setDraft] = useState(""),
+    [editing, setEditing] = useState<Turn>(),
+    [confirmClear, setConfirmClear] = useState(false),
     [live, setLive] = useState<InFlight>(),
     [expanded, setExpanded] = useState<Product | null>(null);
   const busy = useRef(false);
+  const removeChat = useMutation({
+    mutationFn: (id?: string) =>
+      request(
+        "/messages" + (id ? "/" + encodeURIComponent(id) : ""),
+        {
+          method: "DELETE",
+        },
+        token,
+      ),
+    onSuccess: async (_, id) => {
+      const key = historyQuery(token).queryKey;
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData<Turn[]>(key, (rows) =>
+        id ? rows?.filter((row) => row.id !== id) : [],
+      );
+      if (!id || editing?.id === id) {
+        setEditing(undefined);
+        setDraft("");
+      }
+      if (!id) {
+        setLive(undefined);
+        setConfirmClear(false);
+      }
+      stopSpeech();
+      toast.success(id ? "Exchange deleted." : "Chat cleared.", { id: "chat" });
+      await client.invalidateQueries({ queryKey: key });
+    },
+    onError: (error) => notifyError(error.message, "chat"),
+  });
   const mutation = useMutation({
     mutationFn: ({ id, n }: { id: string; n: number }) =>
       request<Cart>(
@@ -130,33 +161,48 @@ export function Assistant() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  async function send(text: string, id: string = crypto.randomUUID()) {
+  async function send(
+    text: string,
+    id: string = crypto.randomUUID(),
+    replaces?: string,
+  ) {
     text = text.trim();
-    if (!text || !token || busy.current) return;
+    if (!text || !token || busy.current || removeChat.isPending || confirmClear)
+      return;
     busy.current = true;
     setDraft("");
+    setEditing(undefined);
+    stopSpeech();
 
-    setLive({ id, text, answer: "", products: [] });
+    setLive({ id, text, answer: "", products: [], replaces });
     try {
-      await streamTurn(token, id, text, (event) => {
-        if (event.type === "delta")
-          setLive((row) => row && { ...row, answer: row.answer + event.text });
-        if (event.type === "products")
-          setLive((row) => row && { ...row, products: event.products });
-        if (event.type === "cart")
-          void client.invalidateQueries({
-            queryKey: cartQuery(token).queryKey,
-          });
-        if (event.type === "done")
-          setLive(
-            (row) =>
-              row && {
-                ...row,
-                answer: event.reply.text,
-                products: event.reply.products,
-              },
-          );
-      });
+      await streamTurn(
+        token,
+        id,
+        text,
+        (event) => {
+          if (event.type === "delta")
+            setLive(
+              (row) => row && { ...row, answer: row.answer + event.text },
+            );
+          if (event.type === "products")
+            setLive((row) => row && { ...row, products: event.products });
+          if (event.type === "cart")
+            void client.invalidateQueries({
+              queryKey: cartQuery(token).queryKey,
+            });
+          if (event.type === "done")
+            setLive(
+              (row) =>
+                row && {
+                  ...row,
+                  answer: event.reply.text,
+                  products: event.reply.products,
+                },
+            );
+        },
+        replaces,
+      );
       await history.refetch();
       setLive(undefined);
     } catch (e) {
@@ -176,6 +222,7 @@ export function Assistant() {
     onAdd: (p: Product) => void add(p.id),
   };
   const count = bag.data?.items.reduce((sum, x) => sum + x.quantity, 0) || 0;
+  const chatBusy = removeChat.isPending || (!!live && !live.error);
   return (
     <div className="assistant">
       <header className="panelHead">
@@ -205,6 +252,37 @@ export function Assistant() {
           </button>
         ))}
       </nav>
+      {view === "chat" && !expanded && (!!history.data?.length || live) && (
+        <div className="chatTools">
+          {confirmClear ? (
+            <>
+              <span>Delete all messages?</span>
+              <button
+                className="link"
+                disabled={chatBusy}
+                onClick={() => setConfirmClear(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="link chatDanger"
+                disabled={chatBusy}
+                onClick={() => removeChat.mutate(undefined)}
+              >
+                Clear chat
+              </button>
+            </>
+          ) : (
+            <button
+              className="link"
+              disabled={!token || chatBusy}
+              onClick={() => setConfirmClear(true)}
+            >
+              Clear chat
+            </button>
+          )}
+        </div>
+      )}
       {sessionState.isError && (
         <p className="notice">
           Session unavailable.{" "}
@@ -250,7 +328,15 @@ export function Assistant() {
             turns={history.data || []}
             live={live}
             ready={!!token}
-            onSend={send}
+            actionsDisabled={!token || chatBusy || confirmClear}
+            onSend={(text, retry) =>
+              void send(text, retry?.id, retry?.replaces)
+            }
+            onEdit={(row) => {
+              setEditing(row);
+              setDraft(row.prompt);
+            }}
+            onDelete={(id) => removeChat.mutate(id)}
             {...productActions}
           />
         )}
@@ -258,9 +344,14 @@ export function Assistant() {
       {view === "chat" && !expanded && (
         <ChatComposer
           draft={draft}
-          disabled={!token || (!!live && !live.error)}
+          disabled={!token || chatBusy || confirmClear}
+          editing={!!editing}
+          onCancelEdit={() => {
+            setEditing(undefined);
+            setDraft("");
+          }}
           onChange={setDraft}
-          onSend={send}
+          onSend={(text) => void send(text, undefined, editing?.id)}
         />
       )}
     </div>

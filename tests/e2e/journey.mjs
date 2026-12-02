@@ -78,6 +78,26 @@ try {
   await page.getByRole("button", { name: "Open shopping assistant" }).click();
   await widget.getByRole("button", { name: "Chat", exact: true }).waitFor();
   assert.equal((await page.locator("iframe").boundingBox()).width, 390);
+  await widget
+    .getByRole("button", { name: "Edit message", exact: true })
+    .click();
+  await widget
+    .getByRole("textbox", { name: "Edit message text" })
+    .fill("Show me Studio One");
+  await widget.getByRole("button", { name: "Send edited message" }).click();
+  await widget.getByRole("button", { name: "Delete exchange" }).click();
+  await widget.getByRole("heading", { name: "Find your next pair" }).waitFor();
+  await widget.getByRole("button", { name: "Headphones under ₹3,000" }).click();
+  await widget.getByRole("button", { name: "Read aloud" }).first().waitFor();
+  await widget.getByRole("button", { name: "Clear chat", exact: true }).click();
+  await widget.getByText("Delete all messages?").waitFor();
+  await widget.getByRole("button", { name: "Clear chat", exact: true }).click();
+  await widget.getByRole("heading", { name: "Find your next pair" }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Open shopping assistant" }).click();
+  await widget.getByRole("heading", { name: "Find your next pair" }).waitFor();
+  await widget.getByRole("button", { name: /^Bag/ }).click();
+  await widget.getByText("₹5,598", { exact: true }).waitFor();
   assert.deepEqual(failures, []);
   console.log(
     "PASS: storefront, product details, bag, product search, and responsive embed.",

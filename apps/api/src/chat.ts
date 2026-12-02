@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { ConflictException, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { db } from "../../../packages/db";
 import { turns } from "../../../packages/db/schema";
@@ -39,19 +39,50 @@ export const history = async (session: string) => {
     reply: row.reply && visibleReply(row.reply),
   }));
 };
+export async function deleteChat(session: string, id?: string) {
+  await db
+    .delete(turns)
+    .where(and(eq(turns.session, session), id ? eq(turns.id, id) : undefined));
+  return { deleted: true };
+}
+
 export async function acceptTurn(
   session: string,
   client: string,
   prompt: string,
+  replaces?: string,
 ) {
-  const [fresh] = await db
-    .insert(turns)
-    .values({ session, client, prompt })
-    .onConflictDoNothing()
-    .returning();
+  const fresh = replaces
+    ? await db.transaction(async (tx) => {
+        const [original] = await tx
+          .select({ id: turns.id })
+          .from(turns)
+          .where(and(eq(turns.session, session), eq(turns.id, replaces)))
+          .for("update");
+        if (!original) return;
+        const [inserted] = await tx
+          .insert(turns)
+          .values({ session, client, prompt })
+          .onConflictDoNothing()
+          .returning();
+        if (inserted)
+          await tx
+            .delete(turns)
+            .where(and(eq(turns.session, session), eq(turns.id, replaces)));
+        return inserted;
+      })
+    : (
+        await db
+          .insert(turns)
+          .values({ session, client, prompt })
+          .onConflictDoNothing()
+          .returning()
+      )[0];
   if (fresh) return fresh;
   const key = and(eq(turns.session, session), eq(turns.client, client));
   const [old] = await db.select().from(turns).where(key);
+  if (!old)
+    throw new NotFoundException("This message is no longer in the chat.");
   if (old.prompt !== prompt)
     throw new ConflictException(
       "This message ID belongs to a different message.",

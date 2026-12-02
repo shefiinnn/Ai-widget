@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Headers,
   Param,
@@ -28,7 +29,7 @@ import {
   sessionToken,
   visitor,
 } from "./commerce";
-import { acceptTurn, executeTurn, history } from "./chat";
+import { acceptTurn, deleteChat, executeTurn, history } from "./chat";
 import {
   checkout,
   paymentsReady,
@@ -145,20 +146,32 @@ export class Api {
       .reverse()
       .map(({ id, prompt, reply }) => ({ id, prompt, reply }));
   }
+  @Delete("messages") async clearMessages(
+    @Headers("authorization") auth: string,
+  ) {
+    return deleteChat(await visitor(auth));
+  }
+  @Delete("messages/:id") async deleteMessage(
+    @Headers("authorization") auth: string,
+    @Param("id") id: string,
+  ) {
+    return deleteChat(await visitor(auth), z.uuid().parse(id));
+  }
   @Post("messages") async message(
     @Headers("authorization") auth: string,
     @Body() body: unknown,
     @Res() res: Response,
   ) {
-    const { clientMessageId, text } = z
+    const { clientMessageId, text, replaces } = z
       .object({
         clientMessageId: z.uuid(),
         text: z.string().trim().min(1).max(700),
+        replaces: z.uuid().optional(),
       })
       .parse(body);
     const session = await visitor(auth);
     await allowRequest("messages", session, 240);
-    const turn = await acceptTurn(session, clientMessageId, text);
+    const turn = await acceptTurn(session, clientMessageId, text, replaces);
     res
       .status(200)
       .set({

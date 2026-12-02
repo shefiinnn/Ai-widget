@@ -59,11 +59,11 @@ async function createSession() {
   assert.equal(r.status, 201);
   return (await r.json()).token;
 }
-async function message(token, text, id = randomUUID()) {
+async function message(token, text, id = randomUUID(), replaces) {
   const r = await api("/messages", {
     token,
     method: "POST",
-    body: { clientMessageId: id, text },
+    body: { clientMessageId: id, text, replaces },
   });
   assert.equal(r.status, 200);
   const events = (await r.text())
@@ -114,6 +114,39 @@ try {
   );
   assert.equal(search.at(-1).reply.text, "Your shopping request is complete.");
   assert.equal(search.at(-1).reply.products.length, 2);
+  const getHistory = async (token) =>
+    (await api("/messages", { token })).json();
+  const [original] = await getHistory(token);
+  assert.equal(
+    (
+      await api("/messages", {
+        token: other,
+        method: "POST",
+        body: {
+          clientMessageId: randomUUID(),
+          text: "details",
+          replaces: original.id,
+        },
+      })
+    ).status,
+    404,
+  );
+  assert.ok(
+    (await api("/messages/" + original.id, { token: other, method: "DELETE" }))
+      .ok,
+  );
+  assert.equal((await getHistory(token))[0].id, original.id);
+  const editedId = randomUUID();
+  await message(token, "details", editedId, original.id);
+  await message(token, "details", editedId, original.id);
+  const [edited] = await getHistory(token);
+  assert.equal((await getHistory(token)).length, 1);
+  assert.notEqual(edited.id, original.id);
+  assert.equal(edited.prompt, "details");
+  assert.ok(
+    (await api("/messages/" + edited.id, { token, method: "DELETE" })).ok,
+  );
+  assert.deepEqual(await getHistory(token), []);
   assert.equal(
     (await message(token, "details")).at(-1).reply.products[0].id,
     "studio",
@@ -121,6 +154,12 @@ try {
   const id = randomUUID();
   await message(token, "add then fail", id);
   await message(token, "add then fail", id);
+  assert.equal(
+    (await (await api("/cart", { token })).json()).items[0].quantity,
+    1,
+  );
+  assert.ok((await api("/messages", { token, method: "DELETE" })).ok);
+  assert.deepEqual(await getHistory(token), []);
   assert.equal(
     (await (await api("/cart", { token })).json()).items[0].quantity,
     1,
