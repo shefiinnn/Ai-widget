@@ -23,39 +23,23 @@
       returnFocus;
     let gatewayScript, activeCheckout;
     const viewport = window.visualViewport;
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    let sheetAnimation;
+    let closeTimer = 0;
+    let mobileLayout;
 
-    function slideSheet(closing, after) {
-      const current = getComputedStyle(frame).transform;
-      const interrupted = !!sheetAnimation;
-      sheetAnimation?.cancel();
-      if (innerWidth >= 540 || reducedMotion.matches || !frame.animate) {
-        after?.();
-        return;
-      }
-      const animation = frame.animate(
-        [
-          {
-            transform: closing || interrupted ? current : "translateY(100%)",
-          },
-          { transform: closing ? "translateY(100%)" : "translateY(0)" },
-        ],
-        {
-          duration: closing ? 220 : 300,
-          easing: closing
-            ? "cubic-bezier(.4,0,1,1)"
-            : "cubic-bezier(.2,.8,.2,1)",
-          fill: "forwards",
-        },
+    function showSheet() {
+      frame.contentWindow.postMessage(
+        { type: "frequency:show", mobile: innerWidth < 540 },
+        origin,
       );
-      sheetAnimation = animation;
-      animation.onfinish = () => {
-        if (sheetAnimation !== animation) return;
-        sheetAnimation = undefined;
-        after?.();
-        animation.cancel();
-      };
+    }
+
+    function finishClose() {
+      clearTimeout(closeTimer);
+      closeTimer = 0;
+      frame.style.display = "none";
+      backdrop.hidden = true;
+      launcher.hidden = false;
+      (returnFocus || launcher).focus({ preventScroll: true });
     }
 
     function loadGateway() {
@@ -133,6 +117,13 @@
         !mobile ||
         frame.style.display === "none" ||
         frame.style.visibility === "hidden";
+      if (mobile !== mobileLayout) {
+        mobileLayout = mobile;
+        frame.contentWindow.postMessage(
+          { type: "frequency:layout", mobile },
+          origin,
+        );
+      }
       // The keyboard resizes the host's visual viewport, not the iframe's.
       Object.assign(frame.style, {
         top: mobile ? (viewport?.offsetTop ?? 0) + "px" : "auto",
@@ -162,15 +153,16 @@
       frame.inert = true;
       pending = null;
       frame.contentWindow.postMessage({ type: "frequency:hide" }, origin);
-      slideSheet(true, () => {
-        frame.style.display = "none";
-        backdrop.hidden = true;
-        launcher.hidden = false;
-        (returnFocus || launcher).focus({ preventScroll: true });
-      });
+      if (
+        innerWidth < 540 &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        closeTimer = setTimeout(finishClose, 320);
+      else finishClose();
     }
     function open(action = { view: "chat" }) {
-      const opening = !frame || frame.style.display === "none" || frame.inert;
+      clearTimeout(closeTimer);
+      closeTimer = 0;
       if (!frame || frame.style.display === "none")
         returnFocus = document.activeElement;
       pending = action;
@@ -192,7 +184,7 @@
       frame.inert = false;
       fit();
       launcher.hidden = true;
-      if (opening) slideSheet(false);
+      showSheet();
       frame.focus({ preventScroll: true });
       if (ready) {
         frame.contentWindow.postMessage(
@@ -207,6 +199,13 @@
     viewport?.addEventListener("scroll", scheduleFit);
     addEventListener("message", (e) => {
       if (e.origin !== origin || e.source !== frame?.contentWindow) return;
+      if (
+        e.data?.type === "frequency:mounted" &&
+        frame.style.display !== "none" &&
+        !frame.inert
+      )
+        showSheet();
+      if (e.data?.type === "frequency:closed" && closeTimer) finishClose();
       if (e.data?.type === "frequency:ready") {
         ready = true;
         if (pending) {
