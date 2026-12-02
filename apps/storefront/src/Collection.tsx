@@ -5,6 +5,29 @@ import { ProductCard } from "@frequency/ui/ProductCard";
 import { money, productImageOrigin, productQuery } from "@frequency/api-client";
 import type { Product } from "@frequency/contracts";
 import { openWidget } from "./embed";
+
+function CollectionSkeleton() {
+  return (
+    <>
+      <p className="sr-only" role="status">
+        Loading products…
+      </p>
+      <div className="productGrid" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div className="productCard" key={index}>
+            <div className="productImage skeletonFill" />
+            <div className="productBody skeletonBody">
+              <div className="skeletonFill" />
+              <div className="skeletonFill" />
+              <div className="skeletonFill" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function Collection({
   selection,
   onSelect,
@@ -34,9 +57,10 @@ export function Collection({
       <div className="collectionTop">
         <h2>Shop audio</h2>
         <label className="search">
-          <Search size={16} />
+          <Search size={16} aria-hidden="true" />
           <input
             aria-label="Search products"
+            type="search"
             value={term}
             placeholder="Search audio"
             onChange={(e) => setTerm(e.target.value)}
@@ -62,7 +86,7 @@ export function Collection({
           </button>
         </p>
       ) : query.isPending ? (
-        <p>Loading the collection…</p>
+        <CollectionSkeleton />
       ) : filtered.length ? (
         <div className="productGrid">
           {filtered.map((p) => (
