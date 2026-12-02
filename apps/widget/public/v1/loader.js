@@ -11,12 +11,52 @@
     launcher.style.cssText =
       "position:fixed;bottom:20px;right:22px;z-index:2147483000;background:#182e43;color:#fff;border:1px solid #48647b;box-shadow:0 7px 24px #12283a33;border-radius:30px;padding:14px 21px;font:600 14px system-ui;cursor:pointer";
     document.body.append(launcher);
+    const backdrop = document.createElement("div");
+    backdrop.hidden = true;
+    backdrop.setAttribute("aria-hidden", "true");
+    backdrop.style.cssText =
+      "position:fixed;inset:0;z-index:2147483000;background:#fff;touch-action:none";
+    document.body.append(backdrop);
     let frame,
       ready = false,
       pending,
       returnFocus;
     let gatewayScript, activeCheckout;
     const viewport = window.visualViewport;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    let sheetAnimation;
+
+    function slideSheet(closing, after) {
+      const current = getComputedStyle(frame).transform;
+      const interrupted = !!sheetAnimation;
+      sheetAnimation?.cancel();
+      if (innerWidth >= 540 || reducedMotion.matches || !frame.animate) {
+        after?.();
+        return;
+      }
+      const animation = frame.animate(
+        [
+          {
+            transform: closing || interrupted ? current : "translateY(100%)",
+          },
+          { transform: closing ? "translateY(100%)" : "translateY(0)" },
+        ],
+        {
+          duration: closing ? 220 : 300,
+          easing: closing
+            ? "cubic-bezier(.4,0,1,1)"
+            : "cubic-bezier(.2,.8,.2,1)",
+          fill: "forwards",
+        },
+      );
+      sheetAnimation = animation;
+      animation.onfinish = () => {
+        if (sheetAnimation !== animation) return;
+        sheetAnimation = undefined;
+        after?.();
+        animation.cancel();
+      };
+    }
 
     function loadGateway() {
       if (!gatewayScript) {
@@ -56,6 +96,7 @@
         if (activeCheckout?.attempt !== attempt) return;
         activeCheckout = undefined;
         frame.style.visibility = "";
+        fit();
         frame.focus();
         reply(status, extra);
       };
@@ -79,6 +120,7 @@
         });
         activeCheckout.payment = payment;
         frame.style.visibility = "hidden";
+        backdrop.hidden = true;
         payment.open();
       } catch {
         finish("error");
@@ -87,6 +129,10 @@
     function fit() {
       if (!frame) return;
       const mobile = window.innerWidth < 540;
+      backdrop.hidden =
+        !mobile ||
+        frame.style.display === "none" ||
+        frame.style.visibility === "hidden";
       // The keyboard resizes the host's visual viewport, not the iframe's.
       Object.assign(frame.style, {
         top: mobile ? (viewport?.offsetTop ?? 0) + "px" : "auto",
@@ -112,15 +158,21 @@
       });
     }
     function close() {
-      if (frame) {
+      if (!frame || frame.style.display === "none" || frame.inert) return;
+      frame.inert = true;
+      pending = null;
+      frame.contentWindow.postMessage({ type: "frequency:hide" }, origin);
+      slideSheet(true, () => {
         frame.style.display = "none";
-        frame.contentWindow.postMessage({ type: "frequency:hide" }, origin);
-      }
-      launcher.hidden = false;
-      (returnFocus || launcher).focus();
+        backdrop.hidden = true;
+        launcher.hidden = false;
+        (returnFocus || launcher).focus({ preventScroll: true });
+      });
     }
     function open(action = { view: "chat" }) {
-      returnFocus = document.activeElement;
+      const opening = !frame || frame.style.display === "none" || frame.inert;
+      if (!frame || frame.style.display === "none")
+        returnFocus = document.activeElement;
       pending = action;
       if (!frame) {
         frame = document.createElement("iframe");
@@ -133,13 +185,15 @@
           "&parent=" +
           encodeURIComponent(location.origin);
         frame.style.cssText =
-          "position:fixed;z-index:2147483001;border:1px solid #acbac0;box-shadow:0 14px 65px #132c4155;background:white";
+          "display:none;position:fixed;z-index:2147483001;border:1px solid #acbac0;box-shadow:0 14px 65px #132c4155;background:white";
         document.body.append(frame);
       }
       frame.style.display = "block";
+      frame.inert = false;
       fit();
       launcher.hidden = true;
-      frame.focus();
+      if (opening) slideSheet(false);
+      frame.focus({ preventScroll: true });
       if (ready) {
         frame.contentWindow.postMessage(
           { type: "frequency:open", action: pending },
