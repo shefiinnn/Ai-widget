@@ -18,11 +18,13 @@ import { Bag } from "./Bag";
 import { stopSpeech } from "./voice";
 import { ChatTranscript, type InFlight } from "./ChatTranscript";
 import { ChatComposer } from "./ChatComposer";
+import { Sheet, SheetContent, SheetTitle } from "./Sheet";
 const parentOrigin = new URLSearchParams(location.search).get("parent") || "";
 const trustedParent =
   import.meta.env.VITE_STOREFRONT_ORIGIN || "http://localhost:5173";
 const merchant =
   new URLSearchParams(location.search).get("merchant") || "frequency";
+const embedded = parent !== window && parentOrigin === trustedParent;
 async function session() {
   let cached = "";
   try {
@@ -63,6 +65,8 @@ export function Assistant() {
     [live, setLive] = useState<InFlight>(),
     [expanded, setExpanded] = useState<Product | null>(null);
   const busy = useRef(false);
+  const [sheetOpen, setSheetOpen] = useState(!embedded);
+  const [mobileSheet, setMobileSheet] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scrollArea = panel.current;
@@ -81,7 +85,7 @@ export function Assistant() {
       observer.disconnect();
       window.removeEventListener("focusin", keepComposerInView);
     };
-  }, []);
+  }, [sheetOpen]);
   const removeChat = useMutation({
     mutationFn: (id?: string) =>
       request(
@@ -147,19 +151,30 @@ export function Assistant() {
   const action = useRef(add);
   action.current = add;
   useEffect(() => {
-    if (!token || parentOrigin !== trustedParent || parent === window) return;
+    if (!embedded) return;
     const receive = (e: MessageEvent) => {
       if (e.origin !== trustedParent || e.source !== parent) return;
+      if (e.data?.type === "frequency:show") {
+        setMobileSheet(e.data.mobile === true);
+        setSheetOpen(true);
+        return;
+      }
+      if (e.data?.type === "frequency:layout") {
+        setMobileSheet(e.data.mobile === true);
+        return;
+      }
       if (e.data?.type === "frequency:hide") {
         if (document.activeElement instanceof HTMLTextAreaElement)
           document.activeElement.blur();
         stopSpeech();
         window.dispatchEvent(new Event("frequency:hide"));
+        setSheetOpen(false);
         return;
       }
-      if (e.data?.type !== "frequency:open") return;
+      if (e.data?.type !== "frequency:open" || !token) return;
       const a = e.data.action;
 
+      setSheetOpen(true);
       setExpanded(null);
       if (a.view === "add" && typeof a.productId === "string") {
         setView("bag");
@@ -167,21 +182,15 @@ export function Assistant() {
       } else setView(a.view === "bag" ? "bag" : "chat");
     };
     window.addEventListener("message", receive);
-    parent.postMessage({ type: "frequency:ready" }, trustedParent);
+    parent.postMessage({ type: "frequency:mounted" }, trustedParent);
+    if (token) parent.postMessage({ type: "frequency:ready" }, trustedParent);
     return () => window.removeEventListener("message", receive);
   }, [token]);
   function close() {
     stopSpeech();
-    if (parent !== window && parentOrigin === trustedParent)
+    if (embedded)
       parent.postMessage({ type: "frequency:close" }, trustedParent);
   }
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
   async function send(
     text: string,
     id: string = crypto.randomUUID(),
@@ -245,136 +254,159 @@ export function Assistant() {
   const count = bag.data?.items.reduce((sum, x) => sum + x.quantity, 0) || 0;
   const chatBusy = removeChat.isPending || (!!live && !live.error);
   return (
-    <div className="assistant">
-      <header className="panelHead">
-        <Brand />
-        <button aria-label="Close assistant" onClick={close}>
-          <X size={20} />
-        </button>
-      </header>
-      <nav className="panelTabs">
-        {(
-          [
-            ["chat", MessageCircle, "Chat"],
-            ["catalogue", LayoutGrid, "Catalogue"],
-            ["bag", ShoppingBag, "Bag " + (count || "")],
-          ] as const
-        ).map(([v, Icon, label]) => (
-          <button
-            key={v}
-            aria-pressed={view === v}
-            onClick={() => {
-              setView(v);
-              setExpanded(null);
-            }}
-          >
-            <Icon size={15} />
-            {label.trim()}
-          </button>
-        ))}
-      </nav>
-      {view === "chat" && !expanded && (!!history.data?.length || live) && (
-        <div className="chatTools">
-          {confirmClear ? (
-            <>
-              <span>Delete all messages?</span>
-              <button
-                className="link"
-                disabled={chatBusy}
-                onClick={() => setConfirmClear(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="link chatDanger"
-                disabled={chatBusy}
-                onClick={() => removeChat.mutate(undefined)}
-              >
-                Clear chat
-              </button>
-            </>
-          ) : (
-            <button
-              className="link"
-              disabled={!token || chatBusy}
-              onClick={() => setConfirmClear(true)}
-            >
-              Clear chat
+    <Sheet
+      open={sheetOpen}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <SheetContent
+        side={mobileSheet ? "bottom" : "right"}
+        aria-describedby={undefined}
+        onAnimationEnd={(event) => {
+          if (
+            embedded &&
+            event.target === event.currentTarget &&
+            event.animationName === "sheet-exit"
+          )
+            parent.postMessage({ type: "frequency:closed" }, trustedParent);
+        }}
+      >
+        <SheetTitle className="sr-only">
+          Frequency shopping assistant
+        </SheetTitle>
+        <div className="assistant">
+          <header className="panelHead">
+            <Brand />
+            <button aria-label="Close assistant" onClick={close}>
+              <X size={20} />
             </button>
+          </header>
+          <nav className="panelTabs">
+            {(
+              [
+                ["chat", MessageCircle, "Chat"],
+                ["catalogue", LayoutGrid, "Catalogue"],
+                ["bag", ShoppingBag, "Bag " + (count || "")],
+              ] as const
+            ).map(([v, Icon, label]) => (
+              <button
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => {
+                  setView(v);
+                  setExpanded(null);
+                }}
+              >
+                <Icon size={15} />
+                {label.trim()}
+              </button>
+            ))}
+          </nav>
+          {view === "chat" && !expanded && (!!history.data?.length || live) && (
+            <div className="chatTools">
+              {confirmClear ? (
+                <>
+                  <span>Delete all messages?</span>
+                  <button
+                    className="link"
+                    disabled={chatBusy}
+                    onClick={() => setConfirmClear(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="link chatDanger"
+                    disabled={chatBusy}
+                    onClick={() => removeChat.mutate(undefined)}
+                  >
+                    Clear chat
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="link"
+                  disabled={!token || chatBusy}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  Clear chat
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      {sessionState.isError && (
-        <p className="notice">
-          Session unavailable.{" "}
-          <button onClick={() => sessionState.refetch()} className="link">
-            Reconnect
-          </button>
-        </p>
-      )}
-      <div className="panelScroll" ref={panel}>
-        {expanded ? (
-          <div className="expanded">
-            <button className="link" onClick={() => setExpanded(null)}>
-              Back
-            </button>
-            <ProductResults items={[expanded]} {...productActions} />
-            <p>{expanded.description}</p>
-          </div>
-        ) : view === "bag" ? (
-          <Bag
-            bag={bag.data}
-            token={token}
-            disabled={mutation.isPending}
-            change={(id, n) => mutation.mutate({ id, n })}
-            browse={() => setView("catalogue")}
-          />
-        ) : view === "catalogue" ? (
-          <div className="bagPanel">
-            <p className="overline">Product catalogue</p>
-            <h2>Browse audio</h2>
-            {catalogue.isError ? (
-              <button className="link" onClick={() => catalogue.refetch()}>
-                Reload catalogue
+          {sessionState.isError && (
+            <p className="notice">
+              Session unavailable.{" "}
+              <button onClick={() => sessionState.refetch()} className="link">
+                Reconnect
               </button>
+            </p>
+          )}
+          <div className="panelScroll" ref={panel}>
+            {expanded ? (
+              <div className="expanded">
+                <button className="link" onClick={() => setExpanded(null)}>
+                  Back
+                </button>
+                <ProductResults items={[expanded]} {...productActions} />
+                <p>{expanded.description}</p>
+              </div>
+            ) : view === "bag" ? (
+              <Bag
+                bag={bag.data}
+                token={token}
+                disabled={mutation.isPending}
+                change={(id, n) => mutation.mutate({ id, n })}
+                browse={() => setView("catalogue")}
+              />
+            ) : view === "catalogue" ? (
+              <div className="bagPanel">
+                <p className="overline">Product catalogue</p>
+                <h2>Browse audio</h2>
+                {catalogue.isError ? (
+                  <button className="link" onClick={() => catalogue.refetch()}>
+                    Reload catalogue
+                  </button>
+                ) : (
+                  <ProductResults
+                    items={catalogue.data || []}
+                    {...productActions}
+                  />
+                )}
+              </div>
             ) : (
-              <ProductResults
-                items={catalogue.data || []}
+              <ChatTranscript
+                turns={history.data || []}
+                live={live}
+                ready={!!token}
+                actionsDisabled={!token || chatBusy || confirmClear}
+                onSend={(text, retry) =>
+                  void send(text, retry?.id, retry?.replaces)
+                }
+                onEdit={(row) => {
+                  setEditing(row);
+                  setDraft(row.prompt);
+                }}
+                onDelete={(id) => removeChat.mutate(id)}
                 {...productActions}
               />
             )}
           </div>
-        ) : (
-          <ChatTranscript
-            turns={history.data || []}
-            live={live}
-            ready={!!token}
-            actionsDisabled={!token || chatBusy || confirmClear}
-            onSend={(text, retry) =>
-              void send(text, retry?.id, retry?.replaces)
-            }
-            onEdit={(row) => {
-              setEditing(row);
-              setDraft(row.prompt);
-            }}
-            onDelete={(id) => removeChat.mutate(id)}
-            {...productActions}
-          />
-        )}
-      </div>
-      {view === "chat" && !expanded && (
-        <ChatComposer
-          draft={draft}
-          disabled={!token || chatBusy || confirmClear}
-          editing={!!editing}
-          onCancelEdit={() => {
-            setEditing(undefined);
-            setDraft("");
-          }}
-          onChange={setDraft}
-          onSend={(text) => void send(text, undefined, editing?.id)}
-        />
-      )}
-    </div>
+          {view === "chat" && !expanded && (
+            <ChatComposer
+              draft={draft}
+              disabled={!token || chatBusy || confirmClear}
+              editing={!!editing}
+              onCancelEdit={() => {
+                setEditing(undefined);
+                setDraft("");
+              }}
+              onChange={setDraft}
+              onSend={(text) => void send(text, undefined, editing?.id)}
+            />
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

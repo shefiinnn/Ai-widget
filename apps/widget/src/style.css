@@ -6,6 +6,39 @@ html,
 body {
   overflow: hidden;
 }
+.sheetOverlay,
+.sheetContent {
+  position: fixed;
+  inset: 0;
+  background: #f8faf9;
+}
+.sheetContent {
+  outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheetContent[data-side="bottom"][data-state="open"] {
+    animation: sheet-enter 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .sheetContent[data-side="bottom"][data-state="closed"] {
+    animation: sheet-exit 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+@keyframes sheet-enter {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sheet-exit {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
 .assistant {
   height: 100dvh;
   display: flex;
