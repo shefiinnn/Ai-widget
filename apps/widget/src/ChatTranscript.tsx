@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Headphones } from "lucide-react";
+import { Headphones, Pencil, Trash2 } from "lucide-react";
 import type { Turn, Product, Reply } from "@frequency/contracts";
 import { ReadAloud } from "./voice";
 import { ProductResults, type ProductActions } from "./ProductResults";
@@ -9,6 +9,7 @@ export type InFlight = {
   answer: string;
   products: Product[];
   error?: string;
+  replaces?: string;
 };
 const labels: Record<Reply["mode"], string> = {
   catalogue: "Catalogue mode",
@@ -35,14 +36,20 @@ export function ChatTranscript({
   turns,
   live,
   ready,
+  actionsDisabled,
   onSend,
+  onEdit,
+  onDelete,
   onAdd,
   onDetails,
 }: {
   turns: Turn[];
   live?: InFlight;
   ready: boolean;
-  onSend: (text: string, id?: string) => void;
+  actionsDisabled: boolean;
+  onSend: (text: string, retry?: InFlight) => void;
+  onEdit: (row: Turn) => void;
+  onDelete: (id: string) => void;
 } & ProductActions) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -59,7 +66,7 @@ export function ChatTranscript({
       {!turns.length && !live && (
         <button
           className="suggest"
-          disabled={!ready}
+          disabled={!ready || actionsDisabled}
           onClick={() => onSend("Show me headphones under ₹3,000")}
         >
           <Headphones size={16} /> Headphones under ₹3,000
@@ -67,9 +74,32 @@ export function ChatTranscript({
       )}
       {turns.map(
         (row) =>
-          row.reply && (
+          row.reply &&
+          row.id !== live?.replaces && (
             <div className="exchange" key={row.id}>
               <p className="userBubble">{row.prompt}</p>
+              <div className="exchangeActions">
+                <button
+                  type="button"
+                  className="iconButton"
+                  aria-label="Edit message"
+                  title="Edit message"
+                  disabled={actionsDisabled}
+                  onClick={() => onEdit(row)}
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="iconButton"
+                  aria-label="Delete exchange"
+                  title="Delete exchange"
+                  disabled={actionsDisabled}
+                  onClick={() => onDelete(row.id)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
               <div className="answer">
                 {(row.reply.mode === "catalogue" ||
                   row.reply.mode === "simulator") && (
@@ -103,7 +133,8 @@ export function ChatTranscript({
             {live.error && (
               <button
                 className="link"
-                onClick={() => onSend(live.text, live.id)}
+                disabled={actionsDisabled}
+                onClick={() => onSend(live.text, live)}
               >
                 Retry message
               </button>

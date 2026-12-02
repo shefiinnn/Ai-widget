@@ -56,6 +56,7 @@ export async function streamTurn(
   clientMessageId: string,
   text: string,
   onEvent: (e: StreamEvent) => void,
+  replaces?: string,
 ) {
   const response = await fetch(apiOrigin + "/v1/messages", {
     method: "POST",
@@ -63,7 +64,7 @@ export async function streamTurn(
       "Content-Type": "application/json",
       Authorization: "Bearer " + token,
     },
-    body: JSON.stringify({ clientMessageId, text }),
+    body: JSON.stringify({ clientMessageId, text, replaces }),
     signal: AbortSignal.timeout(45000),
   });
   if (!response.ok || !response.body) throw Error("Message could not be sent.");
