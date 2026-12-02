@@ -151,6 +151,8 @@ export function Assistant() {
     const receive = (e: MessageEvent) => {
       if (e.origin !== trustedParent || e.source !== parent) return;
       if (e.data?.type === "frequency:hide") {
+        if (document.activeElement instanceof HTMLTextAreaElement)
+          document.activeElement.blur();
         stopSpeech();
         window.dispatchEvent(new Event("frequency:hide"));
         return;
