@@ -72,7 +72,7 @@ export async function catalogueGuide(
   ).slice(0, 4);
   return wrap(
     products.length
-      ? "Live AI is unavailable. Here are catalogue matches. You can also type “Add” followed by an exact product name."
+      ? "Here are the matching products from the catalogue."
       : "No products match that budget. Try a different amount or browse the catalogue.",
     products,
   );
