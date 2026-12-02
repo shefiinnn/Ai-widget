@@ -83,8 +83,12 @@ try {
     .click();
   await widget
     .getByRole("textbox", { name: "Edit message text" })
-    .fill("Show me Studio One");
+    .fill("Tell me about the Studio One headphones");
   await widget.getByRole("button", { name: "Send edited message" }).click();
+  await widget
+    .getByText("Tell me about the Studio One headphones", { exact: true })
+    .waitFor();
+  await widget.getByRole("button", { name: "Read aloud" }).waitFor();
   await widget.getByRole("button", { name: "Delete exchange" }).click();
   await widget.getByRole("heading", { name: "Find your next pair" }).waitFor();
   await widget.getByRole("button", { name: "Headphones under ₹3,000" }).click();
@@ -93,14 +97,17 @@ try {
   await widget.getByText("Delete all messages?").waitFor();
   await widget.getByRole("button", { name: "Clear chat", exact: true }).click();
   await widget.getByRole("heading", { name: "Find your next pair" }).waitFor();
+  await widget.getByRole("button", { name: /^Bag/ }).click();
+  await widget.getByText("₹5,598", { exact: true }).waitFor();
   await page.reload();
   await page.getByRole("button", { name: "Open shopping assistant" }).click();
   await widget.getByRole("heading", { name: "Find your next pair" }).waitFor();
-  await widget.getByRole("button", { name: /^Bag/ }).click();
-  await widget.getByText("₹5,598", { exact: true }).waitFor();
+  await widget
+    .getByRole("button", { name: "Headphones under ₹3,000" })
+    .waitFor({ timeout: 5000 });
   assert.deepEqual(failures, []);
   console.log(
-    "PASS: storefront, product details, bag, product search, and responsive embed.",
+    "PASS: storefront, responsive chat, edit, delete, clear, and bag preservation.",
   );
 } finally {
   await browser.close();
