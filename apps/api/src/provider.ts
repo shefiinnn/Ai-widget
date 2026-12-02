@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../../../packages/db";
 import { definitions } from "./tools";
+import { createReplyTextFilter } from "./reply-text";
 
 export type ToolRequest = {
   id: string;
@@ -102,6 +103,7 @@ async function streamedText(
   onText: (delta: string) => void,
 ) {
   if (!response.body) throw Error("Empty model response");
+  const filter = createReplyTextFilter();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "",
     content = "",
@@ -126,8 +128,9 @@ async function streamedText(
           throw Error("Provider interrupted");
         const text = chunk.choices?.[0]?.delta?.content;
         if (typeof text === "string") {
-          content += text;
-          onText(text);
+          const visible = filter(text);
+          content += visible;
+          if (visible) onText(visible);
         }
       }
     }
@@ -135,6 +138,9 @@ async function streamedText(
     reader.releaseLock();
   }
   if (!finished) throw Error("Incomplete provider stream");
+  const tail = filter("", true);
+  content += tail;
+  if (tail) onText(tail);
   return { role: "assistant" as const, content };
 }
 export const shoppingModel: ShoppingModel = {

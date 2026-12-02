@@ -34,14 +34,24 @@ globalThis.fetch = async (input, options = {}) => {
     if (body.stream) {
       if (prompt === "add then fail")
         return json({ error: "unavailable" }, 503);
+      const chunks =
+        prompt === "search"
+          ? [
+              "<tool",
+              "_call>\n<function=search_products>\n",
+              "<parameter=query>headphones</parameter></function></tool",
+              "_call>\nYour shopping request is complete.",
+            ]
+          : ["Your shopping request is complete."];
       return new Response(
-        "data: " +
-          JSON.stringify({
-            choices: [
-              { delta: { content: "Your shopping request is complete." } },
-            ],
-          }) +
-          "\n\ndata: [DONE]\n\n",
+        chunks
+          .map(
+            (content) =>
+              "data: " +
+              JSON.stringify({ choices: [{ delta: { content } }] }) +
+              "\n\n",
+          )
+          .join("") + "data: [DONE]\n\n",
         { headers: { "Content-Type": "text/event-stream" } },
       );
     }
