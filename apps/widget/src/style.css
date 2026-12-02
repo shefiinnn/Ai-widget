@@ -2,6 +2,10 @@
 :root {
   background: #f8faf9;
 }
+html,
+body {
+  overflow: hidden;
+}
 .assistant {
   height: 100dvh;
   display: flex;
@@ -156,6 +160,9 @@
   border-top: 1px solid #d2dcd9;
   background: white;
 }
+.composerArea {
+  flex-shrink: 0;
+}
 .composerField {
   min-width: 0;
   flex: 1;
@@ -174,6 +181,14 @@
   display: block;
   resize: vertical;
   max-height: 104px;
+}
+@media (max-width: 539px) {
+  .composer {
+    padding: 8px 12px;
+  }
+  .composerField textarea {
+    font-size: 16px;
+  }
 }
 .composerField textarea[hidden] {
   display: none;

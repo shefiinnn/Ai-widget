@@ -63,6 +63,25 @@ export function Assistant() {
     [live, setLive] = useState<InFlight>(),
     [expanded, setExpanded] = useState<Product | null>(null);
   const busy = useRef(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const scrollArea = panel.current;
+    if (!scrollArea) return;
+    const keepComposerInView = () => {
+      if (
+        window.innerWidth < 540 &&
+        document.activeElement instanceof HTMLTextAreaElement
+      )
+        scrollArea.scrollTop = scrollArea.scrollHeight;
+    };
+    const observer = new ResizeObserver(keepComposerInView);
+    observer.observe(scrollArea);
+    window.addEventListener("focusin", keepComposerInView);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("focusin", keepComposerInView);
+    };
+  }, []);
   const removeChat = useMutation({
     mutationFn: (id?: string) =>
       request(
@@ -291,7 +310,7 @@ export function Assistant() {
           </button>
         </p>
       )}
-      <div className="panelScroll">
+      <div className="panelScroll" ref={panel}>
         {expanded ? (
           <div className="expanded">
             <button className="link" onClick={() => setExpanded(null)}>
