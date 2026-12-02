@@ -16,6 +16,7 @@
       pending,
       returnFocus;
     let gatewayScript, activeCheckout;
+    const viewport = window.visualViewport;
 
     function loadGateway() {
       if (!gatewayScript) {
@@ -85,13 +86,29 @@
     }
     function fit() {
       if (!frame) return;
-      const mobile = innerWidth < 540;
+      const mobile = window.innerWidth < 540;
+      // The keyboard resizes the host's visual viewport, not the iframe's.
       Object.assign(frame.style, {
-        bottom: mobile ? "0" : "20px",
-        right: mobile ? "0" : "22px",
-        width: mobile ? "100%" : "410px",
-        height: mobile ? "100dvh" : "min(690px, calc(100dvh - 40px))",
+        top: mobile ? (viewport?.offsetTop ?? 0) + "px" : "auto",
+        left: mobile ? (viewport?.offsetLeft ?? 0) + "px" : "auto",
+        bottom: mobile ? "auto" : "20px",
+        right: mobile ? "auto" : "22px",
+        width: mobile ? (viewport ? viewport.width + "px" : "100%") : "410px",
+        height: mobile
+          ? viewport
+            ? viewport.height + "px"
+            : "100dvh"
+          : "min(690px, calc(100dvh - 40px))",
+        borderWidth: mobile ? "0" : "1px",
         borderRadius: mobile ? "0" : "20px",
+      });
+    }
+    let fitFrame = 0;
+    function scheduleFit() {
+      if (!frame || frame.style.display === "none" || fitFrame) return;
+      fitFrame = requestAnimationFrame(() => {
+        fitFrame = 0;
+        fit();
       });
     }
     function close() {
@@ -118,9 +135,9 @@
         frame.style.cssText =
           "position:fixed;z-index:2147483001;border:1px solid #acbac0;box-shadow:0 14px 65px #132c4155;background:white";
         document.body.append(frame);
-        fit();
       }
       frame.style.display = "block";
+      fit();
       launcher.hidden = true;
       frame.focus();
       if (ready) {
@@ -131,7 +148,9 @@
         pending = null;
       }
     }
-    addEventListener("resize", fit);
+    addEventListener("resize", scheduleFit);
+    viewport?.addEventListener("resize", scheduleFit);
+    viewport?.addEventListener("scroll", scheduleFit);
     addEventListener("message", (e) => {
       if (e.origin !== origin || e.source !== frame?.contentWindow) return;
       if (e.data?.type === "frequency:ready") {
