@@ -104,7 +104,15 @@ try {
     ["wave", "studio"],
   );
   const search = await message(token, "search");
-  assert.ok(search.some((e) => e.type === "delta"));
+  assert.equal(
+    search
+      .filter((e) => e.type === "delta")
+      .map((e) => e.text)
+      .join("")
+      .trim(),
+    "Your shopping request is complete.",
+  );
+  assert.equal(search.at(-1).reply.text, "Your shopping request is complete.");
   assert.equal(search.at(-1).reply.products.length, 2);
   assert.equal(
     (await message(token, "details")).at(-1).reply.products[0].id,

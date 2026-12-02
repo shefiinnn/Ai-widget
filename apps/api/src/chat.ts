@@ -12,14 +12,33 @@ import {
   type ModelMessage,
 } from "./provider";
 import { runTool } from "./tools";
+import { cleanReplyText } from "./reply-text";
 import { setTimeout as delay } from "node:timers/promises";
-export const history = (session: string) =>
-  db
+
+function visibleReply(reply: Reply): Reply {
+  const text = cleanReplyText(reply.text);
+  return {
+    ...reply,
+    text:
+      text ||
+      (reply.products.length
+        ? "Here are the products I found."
+        : "Please try asking about a product or your bag."),
+  };
+}
+
+export const history = async (session: string) => {
+  const rows = await db
     .select()
     .from(turns)
     .where(eq(turns.session, session))
     .orderBy(desc(turns.created))
     .limit(24);
+  return rows.map((row) => ({
+    ...row,
+    reply: row.reply && visibleReply(row.reply),
+  }));
+};
 export async function acceptTurn(
   session: string,
   client: string,
@@ -60,7 +79,7 @@ export async function executeTurn(
   send: (event: StreamEvent) => void,
 ) {
   if (turn.reply) {
-    send({ type: "done", reply: turn.reply });
+    send({ type: "done", reply: visibleReply(turn.reply) });
     return;
   }
   let reply: Reply;
@@ -116,7 +135,7 @@ export async function executeTurn(
       messages.push({ role: "user", content: turn.prompt });
       const first = await shoppingModel.complete(messages, true);
       const call = first.tool_calls?.[0];
-      let text = first.content || "Which product would you like to explore?";
+      let text = cleanReplyText(first.content || "");
       if (call) {
         toolResult = await runTool(
           call.function.name,
@@ -139,9 +158,11 @@ export async function executeTurn(
           false,
           (delta) => send({ type: "delta", text: delta }),
         );
-        text = next.content || toolResult.text;
+        text = cleanReplyText(next.content || "") || toolResult.text;
       }
-      reply = { mode: liveMode, text, products: toolResult?.products || [] };
+      reply = text
+        ? { mode: liveMode, text, products: toolResult?.products || [] }
+        : await guide();
     } catch {
       reply = toolResult
         ? {
